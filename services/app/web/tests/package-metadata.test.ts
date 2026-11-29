@@ -9,9 +9,9 @@ test("package.json has required metadata fields", () => {
   // Assert description and repository exist
   expect(packageJson.description).toBeDefined();
   expect(typeof packageJson.description).toBe("string");
-  
+
   expect(packageJson.repository).toBeDefined();
-    expect(packageJson.repository.url).toBe(
+  expect(packageJson.repository.url).toBe(
     "git+https://github.com/flisk-sh/flisk-tools.git",
   );
 });
