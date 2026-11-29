@@ -1,6 +1,14 @@
 {
   "name": "flisk-tools",
   "version": "1.0.0",
+  "description": "Tools and utilities for flisk-sh",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/flisk-sh/flisk-tools.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "private": true,
   "type": "module",
   "workspaces": [
