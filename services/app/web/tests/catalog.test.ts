@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describeEntry, ENTRIES, type Entry, problem } from "../src/catalog";
+import {
+	describeEntry,
+	ENTRIES,
+	type Entry,
+	iconUrl,
+	problem,
+} from "../src/catalog";
 
 const root = join(import.meta.dir, "../../../..");
 const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -90,5 +96,21 @@ describe("describeEntry", () => {
 		);
 		expect(e).toBeDefined();
 		expect(describeEntry(e as Entry)).toContain((e as Entry).description);
+	});
+});
+
+describe("iconUrl", () => {
+	it("uses the GitHub avatar of the repository owner", () => {
+		expect(
+			iconUrl({ repo: "docker/compose", url: "https://docs.docker.com" }),
+		).toBe("https://avatars.githubusercontent.com/docker?s=96");
+	});
+	it("falls back to the site's own icon when there is no repository", () => {
+		expect(iconUrl({ url: "https://cursor.com" })).toBe(
+			"https://icons.duckduckgo.com/ip3/cursor.com.ico",
+		);
+	});
+	it("gives every listing in the store an icon", () => {
+		expect(ENTRIES.filter((e) => !iconUrl(e))).toEqual([]);
 	});
 });

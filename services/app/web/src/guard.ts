@@ -117,7 +117,7 @@ export function securityHeaders(): Record<string, string> {
 			"connect-src https://publish.flisk.si https://analytics.flisk.si",
 			"style-src 'unsafe-inline' https://api.fontshare.com https://fonts.googleapis.com",
 			"font-src https://cdn.fontshare.com https://fonts.gstatic.com",
-			"img-src 'self' https://flisk.si",
+			"img-src 'self' https://flisk.si https://avatars.githubusercontent.com https://icons.duckduckgo.com",
 			"media-src 'self'",
 			"base-uri 'none'",
 			"form-action 'self'",

@@ -6,6 +6,7 @@ import {
 	type Entry,
 	facets,
 	hue,
+	iconUrl,
 	KINDS,
 	kindLabel,
 	mcpCommand,
@@ -115,8 +116,14 @@ function mcpPanel(e: Entry): string {
 ${m.tools?.length ? `<p class="note">Tools: ${m.tools.map((t) => `<code>${esc(t)}</code>`).join(" ")}</p>` : ""}`;
 }
 
+/** The tile at the left of a listing: its letters, with the real logo laid over them once it loads. */
+const sym = (e: Entry) => {
+	const icon = iconUrl(e);
+	return `<span class="sym" aria-hidden="true">${esc(symbol(e))}${icon ? `<img data-ic src="${esc(icon)}" alt="" width="96" height="96" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ""}</span>`;
+};
+
 export const card = (root: string, e: Entry, proof?: string) =>
-	`<li class="card" style="${color(e.group === "Agent skills" ? e.category : e.group)}"><div class="top"><span class="sym" aria-hidden="true">${esc(symbol(e))}</span><h3><a href="${root}/listing/${e.id}">${esc(e.name)}</a>${e.kind === "skill" && e.repo ? `<small class="src">${esc(e.repo)}</small>` : ""}</h3></div><p>${esc(e.tagline)}</p>${proof ? `<p class="proof">✓ ${esc(proof)}</p>` : ""}<div class="meta"><span class="g">${esc(kindLabel(e.kind))} · ${esc(e.category)}</span>${e.archived ? `<span class="rk r-hold" title="Archived: no longer maintained">Archived</span>` : ""}${e.ring ? `<span class="rk r-${e.ring}" title="Maturity: ${e.ring}">${e.ring === "adopt" ? "Adopt" : e.ring === "trial" ? "Trial" : e.ring === "assess" ? "Assess" : "Hold"}</span>` : ""}${e.mcp ? `<span class="mcp">MCP</span>` : ""}${e.stars ? `<span title="${e.kind === "skill" ? "Stars of the whole repository" : "GitHub stars"}">★ ${stars(e.stars)}${e.kind === "skill" ? " repo" : ""}</span>` : ""}${e.official ? `<span class="by">by Flisk</span>` : e.kind === "skill" && e.repo ? `<span title="Source repository">${esc(e.repo)}</span>` : e.author ? `<span>@${esc(e.author)}</span>` : ""}</div></li>`;
+	`<li class="card" style="${color(e.group === "Agent skills" ? e.category : e.group)}"><div class="top">${sym(e)}<h3><a href="${root}/listing/${e.id}">${esc(e.name)}</a>${e.kind === "skill" && e.repo ? `<small class="src">${esc(e.repo)}</small>` : ""}</h3></div><p>${esc(e.tagline)}</p>${proof ? `<p class="proof">✓ ${esc(proof)}</p>` : ""}<div class="meta"><span class="g">${esc(kindLabel(e.kind))} · ${esc(e.category)}</span>${e.archived ? `<span class="rk r-hold" title="Archived: no longer maintained">Archived</span>` : ""}${e.ring ? `<span class="rk r-${e.ring}" title="Maturity: ${e.ring}">${e.ring === "adopt" ? "Adopt" : e.ring === "trial" ? "Trial" : e.ring === "assess" ? "Assess" : "Hold"}</span>` : ""}${e.mcp ? `<span class="mcp">MCP</span>` : ""}${e.stars ? `<span title="${e.kind === "skill" ? "Stars of the whole repository" : "GitHub stars"}">★ ${stars(e.stars)}${e.kind === "skill" ? " repo" : ""}</span>` : ""}${e.official ? `<span class="by">by Flisk</span>` : e.kind === "skill" && e.repo ? `<span title="Source repository">${esc(e.repo)}</span>` : e.author ? `<span>@${esc(e.author)}</span>` : ""}</div></li>`;
 
 const RING_IDS = ["adopt", "trial", "assess", "hold"];
 const RING_FILTERS = [
@@ -379,7 +386,7 @@ export function listingPage(base: string, e: Entry): string {
 			description: `${e.tagline}. ${e.description}`.slice(0, 160),
 			crumbs: [{ name: e.name, path }],
 		},
-		`<section class="detail" style="${color(e.group === "Agent skills" ? e.category : e.group)}"><span class="sym" aria-hidden="true">${esc(symbol(e))}</span><div><p class="eyebrow">${esc(kindLabel(e.kind))} · ${esc(e.category)}</p><h1>${esc(e.name)}</h1><p class="lede">${esc(e.tagline)}</p><p class="note">${esc(whatIs(e))}</p><p><a class="cta" href="${esc(e.url)}" rel="noopener">Open ${esc(e.name)}</a>${e.repo ? ` <a class="cta alt" href="https://github.com/${esc(e.repo)}" rel="noopener">GitHub</a>` : ""}</p></div></section>
+		`<section class="detail" style="${color(e.group === "Agent skills" ? e.category : e.group)}">${sym(e)}<div><p class="eyebrow">${esc(kindLabel(e.kind))} · ${esc(e.category)}</p><h1>${esc(e.name)}</h1><p class="lede">${esc(e.tagline)}</p><p class="note">${esc(whatIs(e))}</p><p><a class="cta" href="${esc(e.url)}" rel="noopener">Open ${esc(e.name)}</a>${e.repo ? ` <a class="cta alt" href="https://github.com/${esc(e.repo)}" rel="noopener">GitHub</a>` : ""}</p></div></section>
 <p style="max-width:46rem">${esc(e.description)}</p>
 ${e.kind === "skill" ? skillInstall(e) : ""}
 ${e.install ? `<h2>Typical install</h2><pre>${esc(e.install)}</pre><p class="note">The usual way on macOS or Linux (Homebrew, npm or a script). For Windows and other systems, use the steps on the tool's own page.</p>` : ""}

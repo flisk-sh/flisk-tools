@@ -54,6 +54,7 @@ if (slot) {
   }
 }
 try { const t = localStorage.getItem("theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+document.addEventListener("error", (e) => { const t = e.target; if (t && t.tagName === "IMG" && t.hasAttribute("data-ic")) t.remove(); }, true);
 const tb = document.getElementById("theme-toggle");
 if (tb) tb.addEventListener("click", () => {
   const dark = document.documentElement.getAttribute("data-theme") === "dark" || (!document.documentElement.getAttribute("data-theme") && !matchMedia("(prefers-color-scheme: light)").matches);

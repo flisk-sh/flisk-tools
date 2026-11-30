@@ -578,6 +578,30 @@ export function symbol(e: Pick<Entry, "name">): string {
 	return a[0].toUpperCase() + (second ?? "").toLowerCase();
 }
 
+/**
+ * The real logo for a listing: the GitHub avatar of the account that owns it (a company's logo, or a person's photo), or
+ * for a product with no repository, the icon of its own site. Only the account name or the host leaves the page, and
+ * the tile keeps its letters underneath if the image does not load. Undefined when there is nothing to look up.
+ */
+export function iconUrl(
+	e: Pick<Entry, "repo" | "url" | "author">,
+): string | undefined {
+	const owner = e.repo?.split("/")[0];
+	if (owner && /^[A-Za-z0-9-]{1,39}$/.test(owner))
+		return `https://avatars.githubusercontent.com/${owner}?s=96`;
+	try {
+		const u = new URL(e.url);
+		if (u.hostname === "github.com") {
+			const first = u.pathname.split("/")[1];
+			if (first && /^[A-Za-z0-9-]{1,39}$/.test(first))
+				return `https://avatars.githubusercontent.com/${first}?s=96`;
+		}
+		if (u.protocol === "https:" && /^[a-z0-9.-]+$/i.test(u.hostname))
+			return `https://icons.duckduckgo.com/ip3/${u.hostname}.ico`;
+	} catch {}
+	return undefined;
+}
+
 /** A stable color for a group or category, as a hue. */
 export function hue(name: string): number {
 	let h = 7;
