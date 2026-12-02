@@ -18,6 +18,7 @@ import {
 	dict,
 	LANGS,
 	type Lang,
+	langInfo,
 	langRoot,
 	pagePath,
 	translationsOf,
@@ -62,14 +63,16 @@ export function layout(
 	// The view pages are English only: from a translation, their tabs say so with lang="en".
 	const tab = (id: View, href: string, label: string) =>
 		`<a class="view-tab" href="${href}"${view === id ? ' aria-current="page"' : ""}${lang !== "en" && id !== "browse" ? ' hreflang="en" lang="en"' : ""}>${label}</a>`;
-	const switcher = LANGS.filter(
-		(l) => l.code !== lang && meta.translations?.[l.code] !== undefined,
-	)
-		.map(
-			(l) =>
-				`<a class="nav-extra" href="${root}/${meta.translations?.[l.code]}" hreflang="${l.html}" lang="${l.html}">${l.label}</a>`,
-		)
-		.join("");
+	// The language pill: one row per language the site serves. A row goes to this page in that language when the page
+	// has a translation, otherwise to that language's home page. The current row is marked for screen readers.
+	const langRows = LANGS.map((l) => {
+		const current = l.code === lang;
+		const path = current ? meta.path : meta.translations?.[l.code];
+		const href =
+			path !== undefined ? `${root}/${path}` : langRoot(root, l.code) || "/";
+		return `<a href="${href}" hreflang="${l.html}" lang="${l.html}"${current ? ' aria-current="true"' : ""}>${esc(l.label)}</a>`;
+	}).join("");
+	const langPill = `<details class="lang-pick"><summary aria-label="Language"><svg class="lang-globe" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5s-1.3 6.7-3.9 9.5c-2.6-2.8-3.9-6-3.9-9.5s1.3-6.7 3.9-9.5z"/></svg><span>${esc(langInfo(lang).short)}</span></summary><div class="lang-menu">${langRows}</div></details>`;
 	return `<!doctype html><html lang="${t.html}"><head>
 ${head(base, meta)}
 ${FONTS}
@@ -77,7 +80,7 @@ ${FONTS}
 <a class="skip" href="#main">${t.skip}</a>
 <header class="site-header"><div class="wrap header-bar"><a class="brand" href="${home}"><img src="${root}/icon.svg" alt="" width="20" height="20"><span>${esc(SITE.name)}</span></a>
 <span class="hook">${t.hook(ENTRIES.length, counts("app"), counts("tool"), counts("skill"), mcpCount())}</span>
-<nav class="nav" aria-label="${t.primary}"><a href="${lroot}/publish">${t.publish}</a><a class="nav-extra" href="${lroot}/about">${t.about}</a><a class="nav-extra" href="${esc(SITE.repo)}" rel="noopener">GitHub</a>${switcher}<span id="gh-slot"></span><button type="button" class="theme-toggle" id="theme-toggle" aria-label="${t.switchTheme}">${t.theme}</button></nav></div></header>
+<nav class="nav" aria-label="${t.primary}"><a href="${lroot}/publish">${t.publish}</a><a class="nav-extra" href="${lroot}/about">${t.about}</a><a class="nav-extra" href="${esc(SITE.repo)}" rel="noopener">GitHub</a>${langPill}<span id="gh-slot"></span><button type="button" class="theme-toggle" id="theme-toggle" aria-label="${t.switchTheme}">${t.theme}</button></nav></div></header>
 <main id="main" class="wrap"><nav class="views" aria-label="${t.views}">${tab("browse", home, t.browse)}${tab("compass", `${root}/compass`, "Compass")}${tab("radar", `${root}/radar`, "Radar")}${tab("lab", `${root}/lab`, "Lab")}${tab("journeys", `${root}/journeys`, "Journeys")}${tab("roles", `${root}/roles`, "Roles")}${tab("skills", `${root}/skills`, "Skills")}${tab("ask", `${root}/ask`, "Compare")}${tab("portfolio", `${root}/portfolio`, "Portfolio")}</nav>
 ${body}</main>
 <footer><div class="wrap">${t.footer(esc(SITE.name), esc(SITE.repo), esc(SITE.author.url), esc(SITE.author.name), root)}${lang === "en" ? "" : ` <br><small>${t.machineNote} ${t.catalogNote}</small>`}</div></footer>

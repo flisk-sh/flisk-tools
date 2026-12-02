@@ -93,6 +93,11 @@ if (tb) tb.addEventListener("click", () => {
   document.documentElement.setAttribute("data-theme", next);
   try { localStorage.setItem("theme", next); } catch (e) {}
 });
+const lp = document.querySelector(".lang-pick");
+if (lp) {
+  document.addEventListener("click", (e) => { if (lp.open && !lp.contains(e.target)) lp.open = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && lp.open) { lp.open = false; lp.querySelector("summary").focus(); } });
+}
 document.dispatchEvent(new CustomEvent("tools-login", { detail: login }));
 })();
 `;
