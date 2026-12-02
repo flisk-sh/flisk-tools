@@ -153,7 +153,7 @@ describe("files for crawlers", () => {
 		expect(listing.headers.get("x-robots-tag")).toBeNull();
 	});
 
-	it("sitemap.xml lists the home page, about, publish and every listing", async () => {
+	it("sitemap.xml lists the home page, about, publish and every listing, once per language", async () => {
 		const res = await app.request("/sitemap.xml");
 		expect(res.headers.get("content-type")).toContain("application/xml");
 		const xml = await res.text();
@@ -162,7 +162,8 @@ describe("files for crawlers", () => {
 		);
 		expect(xml).toContain("<loc>https://tool.test/about</loc>");
 		expect(xml).toContain("<loc>https://tool.test/listing/readme-score</loc>");
-		expect(xml.match(/<url>/g)).toHaveLength(11 + ENTRIES.length);
+		// 8 pages that are English only, and 3 + every listing in each of the 3 languages.
+		expect(xml.match(/<url>/g)).toHaveLength(8 + 3 * (3 + ENTRIES.length));
 	});
 
 	it("llms.txt, the manifest and security.txt", async () => {

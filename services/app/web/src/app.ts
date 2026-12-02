@@ -11,6 +11,7 @@ import {
 	RateLimiter,
 	securityHeaders,
 } from "./guard";
+import { LANGS, langOfPath } from "./i18n";
 import { handleMcp } from "./mcp";
 import {
 	aboutPage,
@@ -164,22 +165,38 @@ export function createApp(options: AppOptions = {}) {
 	app.get("/ready", (c) => c.json({ ready: true }));
 
 	// Pages
-	app.get("/", (c) =>
-		c.html(
-			homePage(baseOf(c), {
-				q: (c.req.query("q") ?? "").slice(0, 100),
-				kind: c.req.query("kind"),
-				group: c.req.query("group"),
-				mcp: c.req.query("mcp") === "1",
-				ring: c.req.query("ring"),
-				check: c.req.query("check"),
-				category: c.req.query("category"),
-				sort: c.req.query("sort"),
-				page: Number(c.req.query("page")) || 1,
-			}),
-		),
-	);
+	const homeQuery = (c: {
+		req: { query: (name: string) => string | undefined };
+	}) => ({
+		q: (c.req.query("q") ?? "").slice(0, 100),
+		kind: c.req.query("kind"),
+		group: c.req.query("group"),
+		mcp: c.req.query("mcp") === "1",
+		ring: c.req.query("ring"),
+		check: c.req.query("check"),
+		category: c.req.query("category"),
+		sort: c.req.query("sort"),
+		page: Number(c.req.query("page")) || 1,
+	});
+	app.get("/", (c) => c.html(homePage(baseOf(c), homeQuery(c))));
 	app.get("/about", (c) => c.html(aboutPage(baseOf(c))));
+
+	// Translations: the same four pages (and a 404) under /pt-br/ and /es-ar/. See i18n.ts.
+	for (const l of LANGS) {
+		if (!l.prefix) continue;
+		app.get(`/${l.prefix}`, (c) =>
+			c.html(homePage(baseOf(c), homeQuery(c), l.code)),
+		);
+		app.get(`/${l.prefix}/about`, (c) => c.html(aboutPage(baseOf(c), l.code)));
+		app.get(`/${l.prefix}/publish`, (c) =>
+			c.html(publishPage(baseOf(c), l.code)),
+		);
+		app.get(`/${l.prefix}/listing/:id`, (c) => {
+			const entry = findEntry(c.req.param("id"));
+			if (!entry) return c.html(notFoundPage(baseOf(c), l.code), 404);
+			return c.html(listingPage(baseOf(c), entry, l.code));
+		});
+	}
 	app.get("/lab", (c) => c.html(labPage(baseOf(c), c.req.query("kind"))));
 	app.get("/compass", (c) =>
 		c.html(compassPage(baseOf(c), c.req.query("family"))),
@@ -260,9 +277,6 @@ export function createApp(options: AppOptions = {}) {
 	app.get("/robots.txt", (c) => c.text(robotsTxt(baseOf(c)), 200, seoHeaders));
 	app.get("/sitemap.xml", (c) => {
 		const paths = [
-			"",
-			"about",
-			"publish",
 			"lab",
 			"compass",
 			"radar",
@@ -271,9 +285,15 @@ export function createApp(options: AppOptions = {}) {
 			"skills",
 			"ask",
 			"portfolio",
+		];
+		// These exist in every language, so each is listed once per language with its alternates.
+		const translated = [
+			"",
+			"about",
+			"publish",
 			...ENTRIES.map((e) => `listing/${e.id}`),
 		];
-		return c.body(sitemapXml(baseOf(c), paths, lastmod), 200, {
+		return c.body(sitemapXml(baseOf(c), paths, lastmod, translated), 200, {
 			"content-type": "application/xml; charset=utf-8",
 			...seoHeaders,
 		});
@@ -403,6 +423,11 @@ export function createApp(options: AppOptions = {}) {
 		return answer === undefined ? c.body(null, 202) : c.json(answer);
 	});
 
-	app.notFound((c) => c.html(notFoundPage(baseOf(c)), 404));
+	app.notFound((c) =>
+		c.html(
+			notFoundPage(baseOf(c), langOfPath(new URL(c.req.url).pathname.slice(1))),
+			404,
+		),
+	);
 	return app;
 }

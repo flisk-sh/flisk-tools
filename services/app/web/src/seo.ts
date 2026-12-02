@@ -1,5 +1,6 @@
 // Search, link previews and AI answers: the <head> of every page, JSON-LD, robots.txt, sitemap.xml, llms.txt,
 // site.webmanifest and security.txt. All of it comes from SITE (site.ts) and the address the site is served at.
+import { dict, LANGS, type Lang, langInfo, pagePath } from "./i18n";
 import { SITE } from "./site";
 
 export const esc = (s: string) =>
@@ -34,12 +35,32 @@ export interface PageMeta {
 	jsonLd?: object[];
 	/** Breadcrumbs after Home, for BreadcrumbList JSON-LD. */
 	crumbs?: { name: string; path: string }[];
+	/** The language the page is written in. English when left out. */
+	lang?: Lang;
+	/** The same page in each language that has it, as paths (see translationsOf). It adds hreflang links. */
+	translations?: Partial<Record<Lang, string>>;
 }
 
 /** `base` is the site address without the trailing slash: https://example.com, or …/api/web behind Flisk's proxy. */
 export function head(base: string, page: PageMeta): string {
+	const lang = page.lang ?? "en";
+	const t = dict(lang);
 	const url = `${base}/${page.path}`;
-	const title = page.path ? `${page.title} · ${SITE.name}` : page.title;
+	const title =
+		page.path === pagePath(lang, "")
+			? page.title
+			: `${page.title} · ${SITE.name}`;
+	const alternates = Object.entries(page.translations ?? {}).flatMap(
+		([code, path]) => {
+			const info = LANGS.find((l) => l.code === code);
+			return info && path !== undefined
+				? [
+						`<link rel="alternate" hreflang="${info.html}" href="${esc(`${base}/${path}`)}">`,
+					]
+				: [];
+		},
+	);
+	const english = page.translations?.en;
 	const root = new URL(`${base}/`).pathname.replace(/\/$/, "");
 	const tags = [
 		'<meta charset="utf-8">',
@@ -47,6 +68,10 @@ export function head(base: string, page: PageMeta): string {
 		`<title>${esc(title)}</title>`,
 		`<meta name="description" content="${esc(page.description)}">`,
 		`<link rel="canonical" href="${esc(url)}">`,
+		...alternates,
+		english !== undefined
+			? `<link rel="alternate" hreflang="x-default" href="${esc(`${base}/${english}`)}">`
+			: "",
 		page.noindex
 			? '<meta name="robots" content="noindex">'
 			: '<meta name="robots" content="index,follow,max-image-preview:large">',
@@ -60,14 +85,14 @@ export function head(base: string, page: PageMeta): string {
 		`<link rel="alternate" type="text/plain" href="${root}/llms.txt" title="llms.txt">`,
 		`<meta property="og:type" content="website">`,
 		`<meta property="og:site_name" content="${esc(SITE.name)}">`,
-		`<meta property="og:locale" content="${SITE.locale}">`,
+		`<meta property="og:locale" content="${langInfo(lang).og}">`,
 		`<meta property="og:url" content="${esc(url)}">`,
 		`<meta property="og:title" content="${esc(title)}">`,
 		`<meta property="og:description" content="${esc(page.description)}">`,
 		`<meta property="og:image" content="${esc(`${base}/${ICONS.og}`)}">`,
 		'<meta property="og:image:width" content="1200">',
 		'<meta property="og:image:height" content="630">',
-		`<meta property="og:image:alt" content="${esc(`${SITE.name}: ${SITE.tagline}`)}">`,
+		`<meta property="og:image:alt" content="${esc(`${SITE.name}: ${t.tagline}`)}">`,
 		'<meta name="twitter:card" content="summary_large_image">',
 		SITE.twitter ? `<meta name="twitter:site" content="${SITE.twitter}">` : "",
 		`<script type="application/ld+json">${jsonLd(base, page)}</script>`,
@@ -78,14 +103,16 @@ export function head(base: string, page: PageMeta): string {
 /** One schema.org @graph: the WebSite, who makes it, the app itself, and the page's own nodes. */
 export function jsonLd(base: string, page: PageMeta): string {
 	const home = `${base}/`;
+	const lang = page.lang ?? "en";
+	const t = dict(lang);
 	const graph: object[] = [
 		{
 			"@type": "WebSite",
 			"@id": `${home}#website`,
 			url: home,
 			name: SITE.name,
-			description: SITE.description,
-			inLanguage: SITE.lang,
+			description: t.description,
+			inLanguage: langInfo(lang).html,
 			publisher: { "@id": `${home}#publisher` },
 		},
 		{
@@ -101,7 +128,7 @@ export function jsonLd(base: string, page: PageMeta): string {
 			"@id": `${home}#app`,
 			name: SITE.name,
 			url: home,
-			description: SITE.description,
+			description: t.description,
 			applicationCategory: "DeveloperApplication",
 			operatingSystem: "Any",
 			isAccessibleForFree: true,
@@ -113,14 +140,15 @@ export function jsonLd(base: string, page: PageMeta): string {
 	if (page.crumbs?.length)
 		graph.push({
 			"@type": "BreadcrumbList",
-			itemListElement: [{ name: SITE.name, path: "" }, ...page.crumbs].map(
-				(c, i) => ({
-					"@type": "ListItem",
-					position: i + 1,
-					name: c.name,
-					item: `${base}/${c.path}`,
-				}),
-			),
+			itemListElement: [
+				{ name: SITE.name, path: pagePath(lang, "") },
+				...page.crumbs,
+			].map((c, i) => ({
+				"@type": "ListItem",
+				position: i + 1,
+				name: c.name,
+				item: `${base}/${c.path}`,
+			})),
 		});
 	// "</" would end the script element early; JSON allows the escaped form.
 	return JSON.stringify({
@@ -129,9 +157,9 @@ export function jsonLd(base: string, page: PageMeta): string {
 	}).replace(/</g, "\\u003c");
 }
 
-export const faqJsonLd = () => ({
+export const faqJsonLd = (lang: Lang = "en") => ({
 	"@type": "FAQPage",
-	mainEntity: SITE.faq.map((f) => ({
+	mainEntity: dict(lang).faq.map((f) => ({
 		"@type": "Question",
 		name: f.q,
 		acceptedAnswer: { "@type": "Answer", text: f.a },
@@ -164,14 +192,32 @@ export function robotsTxt(base: string): string {
 	return `${ANSWER_CRAWLERS.map((ua) => `User-agent: ${ua}`).join("\n")}\n${rules}\nUser-agent: *\n${rules}\nSitemap: ${base}/sitemap.xml\n`;
 }
 
-export function sitemapXml(base: string, paths: string[], lastmod: string) {
-	const urls = paths
-		.map(
-			(p) =>
-				`<url><loc>${esc(`${base}/${p}`)}</loc><lastmod>${lastmod}</lastmod></url>`,
-		)
+/**
+ * `paths` are pages that exist only in English. `translated` are pages that also exist in every language (home, about,
+ * publish, listings): each is listed once per language, with every language's address as an alternate.
+ */
+export function sitemapXml(
+	base: string,
+	paths: string[],
+	lastmod: string,
+	translated: string[] = [],
+) {
+	const entry = (path: string, links = "") =>
+		`<url><loc>${esc(`${base}/${path}`)}</loc><lastmod>${lastmod}</lastmod>${links}</url>`;
+	const english = paths.map((p) => entry(p)).join("");
+	const many = translated
+		.flatMap((p) => {
+			const alts = LANGS.map(
+				(l) =>
+					`<xhtml:link rel="alternate" hreflang="${l.html}" href="${esc(`${base}/${pagePath(l.code, p)}`)}"/>`,
+			);
+			alts.push(
+				`<xhtml:link rel="alternate" hreflang="x-default" href="${esc(`${base}/${pagePath("en", p)}`)}"/>`,
+			);
+			return LANGS.map((l) => entry(pagePath(l.code, p), alts.join("")));
+		})
 		.join("");
-	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
+	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${english}${many}</urlset>\n`;
 }
 
 /** llms.txt (llmstxt.org): what the site is and where its useful pages are, for AI assistants. */

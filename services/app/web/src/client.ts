@@ -2,13 +2,37 @@
 // sends GitHub's sign-in, keeps no token and hands the page back a signed one-hour session that holds only the public
 // login (#gh=<session>). The page keeps it for this tab (sessionStorage) and takes it out of the address bar.
 // No backticks or template placeholders in here: these are plain strings until the browser runs them.
+import { dict, LANGS } from "./i18n";
+
 export const PUBLISH_API = "https://publish.flisk.si";
+
+/** The few words the scripts write into the page, by <html lang>. English is the fallback. */
+const TEXT = JSON.stringify(
+	Object.fromEntries(
+		LANGS.map((l) => {
+			const t = dict(l.code);
+			return [
+				l.html,
+				{
+					signOut: t.signOut,
+					signInFull: t.signInFull,
+					signInShort: t.signInShort,
+					signInTitle: t.signInTitle,
+					listingAs: t.listingAs,
+				},
+			];
+		}),
+	),
+);
 
 export const SIGNIN_JS = `(() => {
 "use strict";
 const API = ${JSON.stringify(PUBLISH_API)};
 const KEY = "tools-gh";
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{0,38})$/;
+const TEXT = ${TEXT};
+const S = TEXT[document.documentElement.lang] || TEXT.en;
+window.toolsText = S;
 function readSession() {
   let token = "";
   const m = /^#gh=(gh1\\.[\\w-]+\\.[\\w-]+)$/.exec(location.hash);
@@ -40,16 +64,23 @@ if (slot) {
     const out = document.createElement("button");
     out.type = "button";
     out.className = "gh-btn";
-    out.textContent = "Sign out";
+    out.textContent = S.signOut;
     out.addEventListener("click", () => { try { sessionStorage.removeItem(KEY); } catch (e) {} location.reload(); });
     slot.append(a, " ", out);
   } else {
     const a = document.createElement("a");
     a.className = "gh-btn";
     a.href = API + "/auth/github?return=" + encodeURIComponent(location.origin + location.pathname + location.search);
-    a.setAttribute("aria-label", "Sign in with GitHub");
-    a.innerHTML = '<span class="gh-full">Sign in with GitHub</span><span class="gh-short" aria-hidden="true">Sign in</span>';
-    a.title = "We only read your public GitHub login.";
+    a.setAttribute("aria-label", S.signInFull);
+    const full = document.createElement("span");
+    full.className = "gh-full";
+    full.textContent = S.signInFull;
+    const short = document.createElement("span");
+    short.className = "gh-short";
+    short.setAttribute("aria-hidden", "true");
+    short.textContent = S.signInShort;
+    a.append(full, short);
+    a.title = S.signInTitle;
     slot.append(a);
   }
 }
@@ -75,7 +106,7 @@ function show() {
   if (!login) return;
   form.hidden = false;
   need.hidden = true;
-  document.getElementById("who").textContent = "Listing as @" + login;
+  document.getElementById("who").textContent = (window.toolsText || { listingAs: "Listing as" }).listingAs + " @" + login;
 }
 document.addEventListener("tools-login", show);
 show();
