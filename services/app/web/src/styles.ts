@@ -18,10 +18,12 @@ a{color:var(--accent-text);text-underline-offset:3px}code,pre{font-family:var(--
 .gh-btn,.theme-toggle{font:inherit;font-size:.8125rem;font-weight:600;color:var(--text)!important;background:transparent;border:1px solid var(--line-strong);border-radius:999px;padding:.2rem .8rem;cursor:pointer;text-decoration:none!important}
 .gh-btn{white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;min-height:44px}.gh-short{display:none}
 .brand,.nav>a{min-height:44px;display:inline-flex;align-items:center}.theme-toggle{min-height:44px}
-@media(max-width:480px){.gh-full{display:none}.gh-short{display:inline}.header-bar{gap:.5rem;flex-wrap:wrap}.nav{gap:.5rem;flex-wrap:wrap}}
+.nav{flex-shrink:0;white-space:nowrap}.brand{min-width:0}.brand span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:480px){.gh-full{display:none}.gh-short{display:inline}.header-bar{gap:.5rem}.nav{gap:.35rem}.nav .gh-btn,.nav .theme-toggle,.nav .lang-pick>summary{padding-left:.55rem;padding-right:.55rem}}
+@media(min-width:481px) and (max-width:900px){.nav{gap:.6rem}}
 .gh-btn:hover,.theme-toggle:hover{background:var(--surface-2)}#gh-slot a.gh-btn:first-child:not([href^="https://github.com"]){background:var(--accent);color:var(--accent-ink)!important;border-color:transparent}
 @media(max-width:900px){.hook{display:none}}@media(max-width:560px){.nav .nav-extra{display:none}}
-.lang-pick{position:relative;flex-shrink:0}
+.lang-pick{position:relative;flex-shrink:0;margin:0}
 .lang-pick>summary{list-style:none;display:inline-flex;align-items:center;gap:.4rem;min-height:44px;padding:0 .8rem;white-space:nowrap;cursor:pointer;font-size:.8125rem;font-weight:600;color:var(--text);border:1px solid var(--line-strong);border-radius:999px;background:var(--surface-2)}
 .lang-pick>summary::-webkit-details-marker{display:none}.lang-pick>summary:hover,.lang-pick[open]>summary{background:var(--surface-3)}
 .lang-globe{flex:none}

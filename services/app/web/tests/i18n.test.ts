@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createApp } from "../src/app";
 import { ENTRIES } from "../src/catalog";
+import { LANG_PILL_JS } from "../src/client";
 import { dict, LANGS, langOfPath, pagePath } from "../src/i18n";
 
 const app = createApp({
@@ -187,7 +188,7 @@ describe("English pages", () => {
 		expect(html).not.toContain(dict("pt-BR").machineNote);
 	});
 
-	it("keep English-only pages out of the language switch", async () => {
+	it("list every language in the pill on an English-only page, with the translations' home pages", async () => {
 		const { html } = await get("/radar");
 		// The pill still lists every language, but the translations of an English-only page go to their home pages.
 		expect(html).toContain(
@@ -282,5 +283,74 @@ describe("sitemap.xml", () => {
 		expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
 		expect(xml).toContain("<loc>https://tool.test/radar</loc>");
 		expect(xml).not.toContain("pt-br/radar");
+	});
+});
+
+describe("language pill behaviour", () => {
+	// A stub document: the pill's <details>, its summary and the document's listeners, with no real DOM.
+	const stub = (open: boolean) => {
+		const listeners: Record<string, ((e: unknown) => void)[]> = {};
+		let focused = 0;
+		const summary = {
+			focus() {
+				focused++;
+			},
+		};
+		const inside = { id: "inside" };
+		const lp = {
+			open,
+			contains: (node: unknown) => node === inside,
+			querySelector: (sel: string) => (sel === "summary" ? summary : null),
+		};
+		const doc = {
+			querySelector: (sel: string) => (sel === ".lang-pick" ? lp : null),
+			addEventListener: (type: string, fn: (e: unknown) => void) => {
+				listeners[type] = [...(listeners[type] ?? []), fn];
+			},
+		};
+		const fire = (type: string, e: Record<string, unknown>) => {
+			for (const fn of listeners[type] ?? []) fn(e);
+		};
+		return { doc, lp, inside, fire, focused: () => focused, listeners };
+	};
+	const install = (doc: unknown) =>
+		new Function(`${LANG_PILL_JS}\nreturn langPill;`)()(doc);
+
+	it("closes on Escape and returns focus to the summary", () => {
+		const s = stub(true);
+		install(s.doc);
+		s.fire("keydown", { key: "Escape" });
+		expect(s.lp.open).toBe(false);
+		expect(s.focused()).toBe(1);
+	});
+
+	it("leaves the pill open for other keys, and does nothing when it is closed", () => {
+		const s = stub(true);
+		install(s.doc);
+		s.fire("keydown", { key: "Enter" });
+		s.fire("keydown", { key: "a" });
+		expect(s.lp.open).toBe(true);
+		expect(s.focused()).toBe(0);
+		const closed = stub(false);
+		install(closed.doc);
+		closed.fire("keydown", { key: "Escape" });
+		expect(closed.focused()).toBe(0);
+	});
+
+	it("closes on a click outside it and stays open for a click inside", () => {
+		const s = stub(true);
+		install(s.doc);
+		s.fire("click", { target: { id: "elsewhere" } });
+		expect(s.lp.open).toBe(false);
+		s.lp.open = true;
+		s.fire("click", { target: s.inside });
+		expect(s.lp.open).toBe(true);
+	});
+
+	it("does nothing on a page without a pill", () => {
+		const s = stub(false);
+		const doc = { ...s.doc, querySelector: () => null };
+		expect(() => install(doc)).not.toThrow();
+		expect(s.listeners.click).toBeUndefined();
 	});
 });
