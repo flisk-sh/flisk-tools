@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createApp } from "../src/app";
 import { ENTRIES } from "../src/catalog";
+import { LANG_PILL_JS } from "../src/client";
 import { dict, LANGS, langOfPath, pagePath } from "../src/i18n";
 
 const app = createApp({
@@ -187,10 +188,81 @@ describe("English pages", () => {
 		expect(html).not.toContain(dict("pt-BR").machineNote);
 	});
 
-	it("keep English-only pages out of the language switch", async () => {
+	it("list every language in the pill on an English-only page, with the translations' home pages", async () => {
 		const { html } = await get("/radar");
-		expect(html).not.toContain('hreflang="pt-BR"');
+		// The pill still lists every language, but the translations of an English-only page go to their home pages.
+		expect(html).toContain(
+			'<a href="/pt-br" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>',
+		);
+		expect(html).not.toContain("/pt-br/radar");
 		expect(html).toContain('<html lang="en">');
+	});
+});
+
+describe("language pill", () => {
+	const pill = (html: string) =>
+		html.match(/<details class="lang-pick">([\s\S]*?)<\/details>/)?.[1] ?? "";
+	const rows = (html: string) =>
+		[
+			...pill(html).matchAll(
+				/<a href="([^"]*)" hreflang="([^"]+)" lang="([^"]+)"( aria-current="true")?>([^<]+)<\/a>/g,
+			),
+		].map((m) => ({
+			href: m[1],
+			hreflang: m[2],
+			current: m[4] !== undefined,
+			label: m[5],
+		}));
+
+	it("is a real details/summary labelled Language, showing the current short label", async () => {
+		const { html } = await get("/about");
+		expect(html).toContain(
+			'<details class="lang-pick"><summary aria-label="Language">',
+		);
+		expect(pill(html)).toContain("<span>EN</span>");
+		const pt = await get("/pt-br/about");
+		expect(pill(pt.html)).toContain("<span>PT</span>");
+		const es = await get("/es-ar/about");
+		expect(pill(es.html)).toContain("<span>ES</span>");
+	});
+
+	it("lists exactly this site's languages, English first, each in its own name", async () => {
+		const { html } = await get("/about");
+		expect(rows(html).map((r) => [r.hreflang, r.label])).toEqual(
+			LANGS.map((l) => [l.html, l.label]),
+		);
+	});
+
+	it("marks only the current language with aria-current", async () => {
+		for (const l of LANGS) {
+			const { html } = await get(`/${l.prefix}/about`.replace("//", "/"));
+			const current = rows(html).filter((r) => r.current);
+			expect(current.map((r) => r.hreflang)).toEqual([l.html]);
+		}
+	});
+
+	it("links each row to the same page in that language, or to its home page", async () => {
+		const { html } = await get("/about");
+		expect(rows(html).map((r) => r.href)).toEqual([
+			"/about",
+			"/pt-br/about",
+			"/es-ar/about",
+		]);
+		const radar = await get("/radar");
+		expect(rows(radar.html).map((r) => r.href)).toEqual([
+			"/radar",
+			"/pt-br",
+			"/es-ar",
+		]);
+	});
+
+	it("is not a redirect by browser language", async () => {
+		const res = await app.request("/", {
+			headers: { "accept-language": "pt-BR,pt;q=0.9" },
+		});
+		expect(res.status).toBe(200);
+		expect(res.headers.get("location")).toBeNull();
+		expect(await res.text()).toContain('<html lang="en">');
 	});
 });
 
@@ -211,5 +283,74 @@ describe("sitemap.xml", () => {
 		expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
 		expect(xml).toContain("<loc>https://tool.test/radar</loc>");
 		expect(xml).not.toContain("pt-br/radar");
+	});
+});
+
+describe("language pill behaviour", () => {
+	// A stub document: the pill's <details>, its summary and the document's listeners, with no real DOM.
+	const stub = (open: boolean) => {
+		const listeners: Record<string, ((e: unknown) => void)[]> = {};
+		let focused = 0;
+		const summary = {
+			focus() {
+				focused++;
+			},
+		};
+		const inside = { id: "inside" };
+		const lp = {
+			open,
+			contains: (node: unknown) => node === inside,
+			querySelector: (sel: string) => (sel === "summary" ? summary : null),
+		};
+		const doc = {
+			querySelector: (sel: string) => (sel === ".lang-pick" ? lp : null),
+			addEventListener: (type: string, fn: (e: unknown) => void) => {
+				listeners[type] = [...(listeners[type] ?? []), fn];
+			},
+		};
+		const fire = (type: string, e: Record<string, unknown>) => {
+			for (const fn of listeners[type] ?? []) fn(e);
+		};
+		return { doc, lp, inside, fire, focused: () => focused, listeners };
+	};
+	const install = (doc: unknown) =>
+		new Function(`${LANG_PILL_JS}\nreturn langPill;`)()(doc);
+
+	it("closes on Escape and returns focus to the summary", () => {
+		const s = stub(true);
+		install(s.doc);
+		s.fire("keydown", { key: "Escape" });
+		expect(s.lp.open).toBe(false);
+		expect(s.focused()).toBe(1);
+	});
+
+	it("leaves the pill open for other keys, and does nothing when it is closed", () => {
+		const s = stub(true);
+		install(s.doc);
+		s.fire("keydown", { key: "Enter" });
+		s.fire("keydown", { key: "a" });
+		expect(s.lp.open).toBe(true);
+		expect(s.focused()).toBe(0);
+		const closed = stub(false);
+		install(closed.doc);
+		closed.fire("keydown", { key: "Escape" });
+		expect(closed.focused()).toBe(0);
+	});
+
+	it("closes on a click outside it and stays open for a click inside", () => {
+		const s = stub(true);
+		install(s.doc);
+		s.fire("click", { target: { id: "elsewhere" } });
+		expect(s.lp.open).toBe(false);
+		s.lp.open = true;
+		s.fire("click", { target: s.inside });
+		expect(s.lp.open).toBe(true);
+	});
+
+	it("does nothing on a page without a pill", () => {
+		const s = stub(false);
+		const doc = { ...s.doc, querySelector: () => null };
+		expect(() => install(doc)).not.toThrow();
+		expect(s.listeners.click).toBeUndefined();
 	});
 });

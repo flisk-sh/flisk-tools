@@ -19,16 +19,26 @@ export interface LangInfo {
 	og: string;
 	/** The language's name in itself, for the switcher. */
 	label: string;
+	/** The short code the header's language pill shows. */
+	short: string;
 }
 
 export const LANGS: LangInfo[] = [
-	{ code: "en", prefix: "", html: "en", og: "en_US", label: "English" },
+	{
+		code: "en",
+		prefix: "",
+		html: "en",
+		og: "en_US",
+		label: "English",
+		short: "EN",
+	},
 	{
 		code: "pt-BR",
 		prefix: "pt-br",
 		html: "pt-BR",
 		og: "pt_BR",
 		label: "Português (Brasil)",
+		short: "PT",
 	},
 	{
 		code: "es-AR",
@@ -36,6 +46,7 @@ export const LANGS: LangInfo[] = [
 		html: "es-AR",
 		og: "es_AR",
 		label: "Español (Argentina)",
+		short: "ES",
 	},
 ];
 

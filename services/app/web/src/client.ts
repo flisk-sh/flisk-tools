@@ -25,6 +25,18 @@ const TEXT = JSON.stringify(
 	),
 );
 
+/** The language pill's behaviour: Escape closes an open pill and returns focus to its summary, a click outside closes
+ * it. It is a plain function of the document so the tests can run it against a stub. */
+export const LANG_PILL_JS = `function langPill(doc) {
+  const lp = doc.querySelector(".lang-pick");
+  if (!lp) return;
+  doc.addEventListener("click", (e) => { if (lp.open && !lp.contains(e.target)) lp.open = false; });
+  doc.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && lp.open) { lp.open = false; lp.querySelector("summary").focus(); }
+  });
+}
+`;
+
 export const SIGNIN_JS = `(() => {
 "use strict";
 const API = ${JSON.stringify(PUBLISH_API)};
@@ -93,6 +105,8 @@ if (tb) tb.addEventListener("click", () => {
   document.documentElement.setAttribute("data-theme", next);
   try { localStorage.setItem("theme", next); } catch (e) {}
 });
+${LANG_PILL_JS}
+langPill(document);
 document.dispatchEvent(new CustomEvent("tools-login", { detail: login }));
 })();
 `;
