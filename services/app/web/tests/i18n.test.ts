@@ -1,0 +1,215 @@
+import { describe, expect, it } from "bun:test";
+import { createApp } from "../src/app";
+import { ENTRIES } from "../src/catalog";
+import { dict, LANGS, langOfPath, pagePath } from "../src/i18n";
+
+const app = createApp({
+	publicUrl: "https://tool.test/",
+	builtAt: new Date("2026-10-28"),
+});
+const get = async (path: string) => {
+	const res = await app.request(path);
+	return { res, html: await res.text() };
+};
+const attr = (html: string, re: RegExp) => html.match(re)?.[1];
+const SHARED = [
+	["", "/"],
+	["about", "/about"],
+	["publish", "/publish"],
+	["listing/readme-score", "/listing/readme-score"],
+] as const;
+const TRANSLATIONS = LANGS.filter((l) => l.prefix);
+
+describe("languages", () => {
+	it("are Brazilian Portuguese and Argentine Spanish next to English", () => {
+		expect(LANGS.map((l) => l.html)).toEqual(["en", "pt-BR", "es-AR"]);
+		expect(LANGS.map((l) => l.og)).toEqual(["en_US", "pt_BR", "es_AR"]);
+		expect(pagePath("pt-BR", "")).toBe("pt-br");
+		expect(pagePath("es-AR", "listing/x")).toBe("es-ar/listing/x");
+		expect(pagePath("en", "about")).toBe("about");
+		expect(langOfPath("pt-br/about")).toBe("pt-BR");
+		expect(langOfPath("es-ar")).toBe("es-AR");
+		expect(langOfPath("pt-brasil")).toBe("en");
+	});
+
+	it("keep the search and description lengths that search results show whole", () => {
+		for (const l of LANGS) {
+			const t = dict(l.code);
+			expect(t.tagline.length).toBeLessThanOrEqual(70);
+			expect(t.description.length).toBeGreaterThanOrEqual(110);
+			expect(t.description.length).toBeLessThanOrEqual(220);
+			expect(t.faq).toHaveLength(5);
+		}
+	});
+
+	it("speak Argentine Spanish (voseo) and Brazilian Portuguese", () => {
+		const es = dict("es-AR");
+		expect(es.searchBtn).toBe("Buscar");
+		expect(es.calloutTitle).toBe("Usá esta tienda desde tu IA");
+		expect(es.pubSubmit).not.toMatch(/\bhaz\b|\bpulsa\b/);
+		expect(dict("pt-BR").skip).toBe("Pular para o conteúdo");
+	});
+});
+
+describe.each(TRANSLATIONS)("$html pages", (l) => {
+	describe.each(SHARED)("%s", (path, url) => {
+		const at = `/${l.prefix}${path ? `/${path}` : ""}`;
+		void url;
+
+		it("exist, in their own language, with their own canonical", async () => {
+			const { res, html } = await get(at);
+			expect(res.status).toBe(200);
+			expect(html).toContain(`<html lang="${l.html}">`);
+			expect(attr(html, /<link rel="canonical" href="([^"]+)"/)).toBe(
+				`https://tool.test${at}`,
+			);
+			expect(html).toContain(`<meta property="og:locale" content="${l.og}">`);
+			expect(html.match(/<title>/g)).toHaveLength(1);
+			expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+			expect(html).toContain(dict(l.code).skip);
+			expect(html).toContain(dict(l.code).machineNote);
+		});
+
+		it("list every language as a reciprocal hreflang alternate, with English as x-default", async () => {
+			const { html } = await get(at);
+			for (const x of LANGS) {
+				const href = `https://tool.test/${pagePath(x.code, path)}`;
+				expect(html).toContain(
+					`<link rel="alternate" hreflang="${x.html}" href="${href}">`,
+				);
+			}
+			expect(html).toContain(
+				`<link rel="alternate" hreflang="x-default" href="https://tool.test/${path}">`,
+			);
+		});
+
+		it("offer a switch to the other languages and never redirect by browser language", async () => {
+			const res = await app.request(at, {
+				headers: { "accept-language": "en-US,en;q=0.9" },
+			});
+			expect(res.status).toBe(200);
+			const html = await res.text();
+			for (const x of LANGS.filter((o) => o.code !== l.code))
+				expect(html).toContain(
+					`href="/${pagePath(x.code, path)}" hreflang="${x.html}" lang="${x.html}">${x.label}</a>`,
+				);
+		});
+	});
+
+	it("has JSON-LD in the page language, with a FAQ in that language on /about", async () => {
+		const { html } = await get(`/${l.prefix}/about`);
+		const json = attr(
+			html,
+			/<script type="application\/ld\+json">(.+?)<\/script>/s,
+		);
+		const ld = JSON.parse(json as string) as {
+			"@graph": {
+				"@type": string;
+				inLanguage?: string;
+				mainEntity?: { name: string }[];
+			}[];
+		};
+		expect(ld["@graph"].find((n) => n["@type"] === "WebSite")?.inLanguage).toBe(
+			l.html,
+		);
+		const faq = ld["@graph"].find((n) => n["@type"] === "FAQPage");
+		expect(faq?.mainEntity?.map((q) => q.name)).toEqual(
+			dict(l.code).faq.map((f) => f.q),
+		);
+		expect(html).toContain(dict(l.code).faq[0]?.q as string);
+	});
+
+	it("keep their links inside the language, and the English-only views say so", async () => {
+		const { html } = await get(`/${l.prefix}`);
+		expect(html).toContain(`href="/${l.prefix}/publish"`);
+		expect(html).toContain(`href="/${l.prefix}/about"`);
+		expect(html).toContain(`href="/${l.prefix}/listing/`);
+		expect(html).not.toMatch(/href="\/listing\//);
+		expect(html).toContain(
+			'<a class="view-tab" href="/compass" hreflang="en" lang="en">Compass</a>',
+		);
+		expect(html).toContain(`<a class="subtab" href="/${l.prefix}?kind=tool"`);
+	});
+
+	it("search and filter links stay in the language and in the address", async () => {
+		const { res, html } = await get(`/${l.prefix}?q=docker&kind=tool`);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+		expect(html).toContain('<meta name="robots" content="noindex">');
+		expect(html).toContain(`action="/${l.prefix}"`);
+		expect(html).toContain(`href="/${l.prefix}?q=docker`);
+		expect(html).not.toContain(`href="/${l.prefix}/?`);
+	});
+
+	it("show the listing chrome in the language and the data as it is", async () => {
+		const entry = ENTRIES.find((e) => e.id === "readme-score");
+		const { html } = await get(`/${l.prefix}/listing/readme-score`);
+		const t = dict(l.code);
+		expect(html).toContain(t.openName(entry?.name as string));
+		expect(html).toContain(t.readFromCode);
+		expect(html).toContain(entry?.tagline as string);
+	});
+
+	it("answer an unknown listing and an unknown page with a 404 in the language", async () => {
+		for (const path of [`/${l.prefix}/listing/nope`, `/${l.prefix}/nope`]) {
+			const { res, html } = await get(path);
+			expect(res.status).toBe(404);
+			expect(html).toContain(`<html lang="${l.html}">`);
+			expect(html).toContain(dict(l.code).notFoundH1);
+		}
+		expect((await get("/nope")).html).toContain("<h1>Page not found</h1>");
+	});
+
+	it("redirect a trailing slash to the canonical address", async () => {
+		const res = await app.request(`/${l.prefix}/`);
+		expect(res.status).toBe(301);
+		expect(res.headers.get("location")).toBe(`https://tool.test/${l.prefix}`);
+	});
+});
+
+describe("English pages", () => {
+	it("stay the default, at the root, and point at the translations", async () => {
+		const { html } = await get("/");
+		expect(html).toContain('<html lang="en">');
+		expect(html).toContain('<link rel="canonical" href="https://tool.test/">');
+		expect(html).toContain(
+			'<link rel="alternate" hreflang="x-default" href="https://tool.test/">',
+		);
+		expect(html).toContain(
+			'<link rel="alternate" hreflang="pt-BR" href="https://tool.test/pt-br">',
+		);
+		expect(html).toContain(
+			'<link rel="alternate" hreflang="es-AR" href="https://tool.test/es-ar">',
+		);
+		expect(html).toContain(
+			'hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>',
+		);
+		expect(html).not.toContain(dict("pt-BR").machineNote);
+	});
+
+	it("keep English-only pages out of the language switch", async () => {
+		const { html } = await get("/radar");
+		expect(html).not.toContain('hreflang="pt-BR"');
+		expect(html).toContain('<html lang="en">');
+	});
+});
+
+describe("sitemap.xml", () => {
+	it("lists each shared page once per language, each with every alternate", async () => {
+		const xml = await (await app.request("/sitemap.xml")).text();
+		for (const x of LANGS) {
+			expect(xml).toContain(
+				`<loc>https://tool.test/${pagePath(x.code, "about")}</loc>`,
+			);
+			expect(xml).toContain(
+				`<xhtml:link rel="alternate" hreflang="${x.html}" href="https://tool.test/${pagePath(x.code, "about")}"/>`,
+			);
+		}
+		expect(xml).toContain(
+			'<xhtml:link rel="alternate" hreflang="x-default" href="https://tool.test/about"/>',
+		);
+		expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+		expect(xml).toContain("<loc>https://tool.test/radar</loc>");
+		expect(xml).not.toContain("pt-br/radar");
+	});
+});

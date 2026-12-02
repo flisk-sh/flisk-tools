@@ -1,6 +1,7 @@
 // The data behind the Compass, Radar, Journeys, Roles, Skills and Ask views: the roadmap's rubric, families, roles and
 // journeys (src/views.generated.json, from `bun scripts/import-roadmap.ts`) joined to the catalog's tools by id.
 import { ENTRIES, type Entry, findEntry } from "./catalog";
+import { dict } from "./i18n";
 import views from "./views.generated.json";
 
 export interface Family {
@@ -146,15 +147,19 @@ export function typedTools(
 }
 
 /** "9 years" for a date a while back; "7 months" for a recent one. */
-export function ageOf(date: string | undefined, now = Date.now()): string {
+export function ageOf(
+	date: string | undefined,
+	now = Date.now(),
+	units: { year: (n: number) => string; month: (n: number) => string } = dict(),
+): string {
 	const t = date ? Date.parse(date) : Number.NaN;
 	if (Number.isNaN(t)) return "";
 	const months = Math.max(0, Math.floor((now - t) / (30.44 * 86400000)));
 	return months >= 24
-		? `${Math.floor(months / 12)} years`
+		? units.year(Math.floor(months / 12))
 		: months >= 12
-			? "1 year"
-			: `${months} ${months === 1 ? "month" : "months"}`;
+			? units.year(1)
+			: units.month(months);
 }
 
 /** Whole days since a date, or undefined. */

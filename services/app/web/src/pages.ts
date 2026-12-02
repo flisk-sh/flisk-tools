@@ -14,6 +14,14 @@ import {
 	search,
 	symbol,
 } from "./catalog";
+import {
+	dict,
+	LANGS,
+	type Lang,
+	langRoot,
+	pagePath,
+	translationsOf,
+} from "./i18n";
 import { jumpLinks } from "./jump";
 import { esc, faqJsonLd, head, type PageMeta } from "./seo";
 import { SITE } from "./site";
@@ -47,73 +55,87 @@ export function layout(
 	view: View = "",
 ): string {
 	const root = rootOf(base);
+	const lang = meta.lang ?? "en";
+	const t = dict(lang);
+	const lroot = langRoot(root, lang);
+	const home = lang === "en" ? `${root}/` : lroot;
+	// The view pages are English only: from a translation, their tabs say so with lang="en".
 	const tab = (id: View, href: string, label: string) =>
-		`<a class="view-tab" href="${href}"${view === id ? ' aria-current="page"' : ""}>${label}</a>`;
-	return `<!doctype html><html lang="${SITE.lang}"><head>
+		`<a class="view-tab" href="${href}"${view === id ? ' aria-current="page"' : ""}${lang !== "en" && id !== "browse" ? ' hreflang="en" lang="en"' : ""}>${label}</a>`;
+	const switcher = LANGS.filter(
+		(l) => l.code !== lang && meta.translations?.[l.code] !== undefined,
+	)
+		.map(
+			(l) =>
+				`<a class="nav-extra" href="${root}/${meta.translations?.[l.code]}" hreflang="${l.html}" lang="${l.html}">${l.label}</a>`,
+		)
+		.join("");
+	return `<!doctype html><html lang="${t.html}"><head>
 ${head(base, meta)}
 ${FONTS}
 <style>${STYLE}</style><script defer data-domain="tools.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Tools" data-icon="flisk-tools" data-accent="#22c55e" data-siblings="Cilytics,Ranker" data-text="Run small web and GitHub tools on your own GitHub, free." defer></script></head><body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="site-header"><div class="wrap header-bar"><a class="brand" href="${root}/"><img src="${root}/icon.svg" alt="" width="20" height="20"><span>${esc(SITE.name)}</span></a>
-<span class="hook">${ENTRIES.length} listings · ${counts("app")} apps · ${counts("tool")} dev tools · ${counts("skill")} agent skills · ${mcpCount()} with an MCP server · free, no signup to browse</span>
-<nav class="nav" aria-label="Primary"><a href="${root}/publish">Publish</a><a class="nav-extra" href="${root}/about">About</a><a class="nav-extra" href="${esc(SITE.repo)}" rel="noopener">GitHub</a><span id="gh-slot"></span><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch theme">Theme</button></nav></div></header>
-<main id="main" class="wrap"><nav class="views" aria-label="Views">${tab("browse", `${root}/`, "Browse")}${tab("compass", `${root}/compass`, "Compass")}${tab("radar", `${root}/radar`, "Radar")}${tab("lab", `${root}/lab`, "Lab")}${tab("journeys", `${root}/journeys`, "Journeys")}${tab("roles", `${root}/roles`, "Roles")}${tab("skills", `${root}/skills`, "Skills")}${tab("ask", `${root}/ask`, "Compare")}${tab("portfolio", `${root}/portfolio`, "Portfolio")}</nav>
+<a class="skip" href="#main">${t.skip}</a>
+<header class="site-header"><div class="wrap header-bar"><a class="brand" href="${home}"><img src="${root}/icon.svg" alt="" width="20" height="20"><span>${esc(SITE.name)}</span></a>
+<span class="hook">${t.hook(ENTRIES.length, counts("app"), counts("tool"), counts("skill"), mcpCount())}</span>
+<nav class="nav" aria-label="${t.primary}"><a href="${lroot}/publish">${t.publish}</a><a class="nav-extra" href="${lroot}/about">${t.about}</a><a class="nav-extra" href="${esc(SITE.repo)}" rel="noopener">GitHub</a>${switcher}<span id="gh-slot"></span><button type="button" class="theme-toggle" id="theme-toggle" aria-label="${t.switchTheme}">${t.theme}</button></nav></div></header>
+<main id="main" class="wrap"><nav class="views" aria-label="${t.views}">${tab("browse", home, t.browse)}${tab("compass", `${root}/compass`, "Compass")}${tab("radar", `${root}/radar`, "Radar")}${tab("lab", `${root}/lab`, "Lab")}${tab("journeys", `${root}/journeys`, "Journeys")}${tab("roles", `${root}/roles`, "Roles")}${tab("skills", `${root}/skills`, "Skills")}${tab("ask", `${root}/ask`, "Compare")}${tab("portfolio", `${root}/portfolio`, "Portfolio")}</nav>
 ${body}</main>
-<footer><div class="wrap">${esc(SITE.name)}: nothing stored here, no cookies. <a href="${esc(SITE.repo)}">Open source</a>, made by <a href="${esc(SITE.author.url)}">${esc(SITE.author.name)}</a>. Tools and skills come from the <a href="https://roadmap.flisk.si" rel="noopener">DevEx Roadmap</a>; wrong entry? <a href="${esc(SITE.repo)}/pulls" rel="noopener">Fix it on GitHub</a>. <a href="${root}/rate">Rate this site</a> (2 questions).</div></footer>
+<footer><div class="wrap">${t.footer(esc(SITE.name), esc(SITE.repo), esc(SITE.author.url), esc(SITE.author.name), root)}${lang === "en" ? "" : ` <br><small>${t.machineNote} ${t.catalogNote}</small>`}</div></footer>
 <script src="${root}/signin.js" defer></script>
 </body></html>`;
 }
+
+const kindName = (t: ReturnType<typeof dict>, k: Entry["kind"]) =>
+	t.kinds[k]?.label ?? kindLabel(k);
 
 const stars = (n: number) =>
 	n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n);
 
 /** The listing's MCP server: how to add it to Claude Code or any MCP client, and what it offers. */
 /** How to use an agent skill: it is a folder with a SKILL.md that the agent reads. */
-function skillInstall(e: Entry): string {
+function skillInstall(e: Entry, lang: Lang = "en"): string {
+	const t = dict(lang);
 	const m = /\/blob\/[^/]+\/(.+)\/SKILL\.md$/.exec(e.url);
 	const folder = m?.[1] ?? "";
 	const safe =
 		/^[\w./-]+$/.test(folder) && /^[\w.-]+\/[\w.-]+$/.test(e.repo ?? "");
 	const name = folder.split("/").pop() ?? e.id;
-	return `<h2>Install it</h2><p class="note">A skill is a folder your AI agent reads. Put it in the agent's skills folder: for Claude Code, <code>~/.claude/skills/</code> for every project, or <code>.claude/skills/</code> for one.</p>${safe ? `<p class="note">Most skills are one file, so use this. It writes only that file into your home folder; you can read the SKILL.md on GitHub first:</p><pre>${esc(`mkdir -p ~/.claude/skills/${name} && curl -fsSL https://raw.githubusercontent.com/${e.repo}/HEAD/${folder}/SKILL.md -o ~/.claude/skills/${name}/SKILL.md`)}</pre><p class="note">Use this one instead only if the skill's folder has other files next to SKILL.md:</p><pre>${esc(`git clone --depth 1 https://github.com/${e.repo} /tmp/skill-src && cp -r /tmp/skill-src/${folder} ~/.claude/skills/${name}`)}</pre>` : ""}`;
+	return `<h2>${t.installIt}</h2><p class="note">${t.skillNote1}</p>${safe ? `<p class="note">${t.skillNote2}</p><pre>${esc(`mkdir -p ~/.claude/skills/${name} && curl -fsSL https://raw.githubusercontent.com/${e.repo}/HEAD/${folder}/SKILL.md -o ~/.claude/skills/${name}/SKILL.md`)}</pre><p class="note">${t.skillNote3}</p><pre>${esc(`git clone --depth 1 https://github.com/${e.repo} /tmp/skill-src && cp -r /tmp/skill-src/${folder} ~/.claude/skills/${name}`)}</pre>` : ""}`;
 }
 
 /** One plain sentence on what kind of thing a listing is and how a visitor uses it. */
-function whatIs(e: Entry): string {
+function whatIs(e: Entry, lang: Lang = "en"): string {
+	const t = dict(lang);
 	let host = "";
 	try {
 		host = new URL(e.url).hostname;
 	} catch {
 		host = "";
 	}
-	if (e.kind === "skill")
-		return "An agent skill: a file your AI coding agent reads. Open it on GitHub, copy it into your agent's skills folder.";
+	if (e.kind === "skill") return t.whatSkill;
 	if (host === "github.com")
-		return e.kind === "app"
-			? "A project on GitHub: open it to read how to install and run it."
-			: "A developer tool: its GitHub page has the install steps.";
-	return e.kind === "app"
-		? `A website: it opens in your browser at ${host}.`
-		: `A developer tool: its home page is ${host}; install steps are there.`;
+		return e.kind === "app" ? t.whatAppGithub : t.whatToolGithub;
+	return e.kind === "app" ? t.whatAppSite(host) : t.whatToolSite(host);
 }
 
-function mcpPanel(e: Entry): string {
+function mcpPanel(e: Entry, lang: Lang = "en"): string {
+	const t = dict(lang);
 	const m = e.mcp;
 	if (!m) return "";
 	const where =
 		m.transport === "http"
-			? `Remote server, no key: <code>${esc(m.url ?? "")}</code>`
-			: `Local server, runs on your machine: <code>${esc(m.command ?? "")}</code>`;
+			? t.mcpRemote(esc(m.url ?? ""))
+			: t.mcpLocal(esc(m.command ?? ""));
 	const json =
 		m.transport === "http"
 			? `{ "mcpServers": { "${e.id}": { "type": "http", "url": "${m.url}" } } }`
 			: `{ "mcpServers": { "${e.id}": { "command": "${(m.command ?? "").split(" ")[0]}", "args": ${JSON.stringify((m.command ?? "").split(" ").slice(1))} } } }`;
-	return `<h2>Use it from your AI <span class="tag mcp">MCP</span></h2>
-<p class="note">MCP is how AI assistants like Claude plug into a tool. Run the command below once and your assistant can use it.</p>
-<p>${where}${m.registry ? `. In the official MCP Registry as <code>${esc(m.registry)}</code>` : ""}.</p>
+	return `<h2>${t.mcpUse} <span class="tag mcp">MCP</span></h2>
+<p class="note">${t.mcpNote}</p>
+<p>${where}${m.registry ? t.mcpRegistry(esc(m.registry)) : ""}.</p>
 <pre>${esc(mcpCommand(e))}</pre>
-<p class="note">Or in any MCP client's config:</p><pre>${esc(json)}</pre>
-${m.tools?.length ? `<p class="note">Tools: ${m.tools.map((t) => `<code>${esc(t)}</code>`).join(" ")}</p>` : ""}`;
+<p class="note">${t.mcpConfig}</p><pre>${esc(json)}</pre>
+${m.tools?.length ? `<p class="note">${t.mcpTools} ${m.tools.map((t) => `<code>${esc(t)}</code>`).join(" ")}</p>` : ""}`;
 }
 
 /** The tile at the left of a listing: its letters, with the real logo laid over them once it loads. */
@@ -122,22 +144,24 @@ const sym = (e: Entry) => {
 	return `<span class="sym" aria-hidden="true">${esc(symbol(e))}${icon ? `<img data-ic src="${esc(icon)}" alt="" width="96" height="96" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ""}</span>`;
 };
 
-export const card = (root: string, e: Entry, proof?: string) =>
-	`<li class="card" style="${color(e.group === "Agent skills" ? e.category : e.group)}"><div class="top">${sym(e)}<h3><a href="${root}/listing/${e.id}">${esc(e.name)}</a>${e.kind === "skill" && e.repo ? `<small class="src">${esc(e.repo)}</small>` : ""}</h3></div><p>${esc(e.tagline)}</p>${proof ? `<p class="proof">✓ ${esc(proof)}</p>` : ""}<div class="meta"><span class="g">${esc(kindLabel(e.kind))} · ${esc(e.category)}</span>${e.archived ? `<span class="rk r-hold" title="Archived: no longer maintained">Archived</span>` : ""}${e.ring ? `<span class="rk r-${e.ring}" title="Maturity: ${e.ring}">${e.ring === "adopt" ? "Adopt" : e.ring === "trial" ? "Trial" : e.ring === "assess" ? "Assess" : "Hold"}</span>` : ""}${e.mcp ? `<span class="mcp">MCP</span>` : ""}${e.stars ? `<span title="${e.kind === "skill" ? "Stars of the whole repository" : "GitHub stars"}">★ ${stars(e.stars)}${e.kind === "skill" ? " repo" : ""}</span>` : ""}${e.official ? `<span class="by">by Flisk</span>` : e.kind === "skill" && e.repo ? `<span title="Source repository">${esc(e.repo)}</span>` : e.author ? `<span>@${esc(e.author)}</span>` : ""}</div></li>`;
+export const card = (
+	root: string,
+	e: Entry,
+	proof?: string,
+	lang: Lang = "en",
+) => {
+	const t = dict(lang);
+	return `<li class="card" style="${color(e.group === "Agent skills" ? e.category : e.group)}"><div class="top">${sym(e)}<h3><a href="${root}/listing/${e.id}">${esc(e.name)}</a>${e.kind === "skill" && e.repo ? `<small class="src">${esc(e.repo)}</small>` : ""}</h3></div><p>${esc(e.tagline)}</p>${proof ? `<p class="proof">✓ ${esc(proof)}</p>` : ""}<div class="meta"><span class="g">${esc(kindName(t, e.kind))} · ${esc(e.category)}</span>${e.archived ? `<span class="rk r-hold" title="${t.archivedTitle}">${t.archived}</span>` : ""}${e.ring ? `<span class="rk r-${e.ring}" title="${t.maturityTitle(e.ring)}">${t.rings[e.ring] ?? e.ring}</span>` : ""}${e.mcp ? `<span class="mcp">MCP</span>` : ""}${e.stars ? `<span title="${e.kind === "skill" ? t.starsRepoTitle : t.starsTitle}">★ ${stars(e.stars)}${e.kind === "skill" ? ` ${t.repoWord}` : ""}</span>` : ""}${e.official ? `<span class="by">${t.byFlisk}</span>` : e.kind === "skill" && e.repo ? `<span title="${t.sourceRepo}">${esc(e.repo)}</span>` : e.author ? `<span>@${esc(e.author)}</span>` : ""}</div></li>`;
+};
 
 const RING_IDS = ["adopt", "trial", "assess", "hold"];
-const RING_FILTERS = [
-	{ id: "adopt", label: "Adopt" },
-	{ id: "trial", label: "Trial" },
-	{ id: "assess", label: "Assess" },
-	{ id: "hold", label: "Hold" },
-];
+const RING_FILTERS = ["adopt", "trial", "assess", "hold"];
 /** Checks from the roadmap's "easy to use" list that people look for by name. */
 const FILTER_CHECKS = [
-	{ id: "offline", label: "Runs offline, no account" },
-	{ id: "one-command", label: "One command starts it" },
-	{ id: "agent-ready", label: "AI can drive it" },
-	{ id: "cross-platform", label: "Mac, Linux, Windows" },
+	{ id: "offline" },
+	{ id: "one-command" },
+	{ id: "agent-ready" },
+	{ id: "cross-platform" },
 ];
 
 interface Browse {
@@ -153,7 +177,7 @@ interface Browse {
 }
 
 /** A link to the home page with this search, kept short: empty values are left out. */
-export function homeHref(root: string, q: Browse): string {
+export function homeHref(root: string, q: Browse, lang: Lang = "en"): string {
 	const p = new URLSearchParams();
 	if (q.q) p.set("q", q.q);
 	if (q.kind) p.set("kind", q.kind);
@@ -165,11 +189,18 @@ export function homeHref(root: string, q: Browse): string {
 	if (q.sort === "stars" || q.sort === "easy") p.set("sort", q.sort);
 	if (q.page && q.page > 1) p.set("page", String(q.page));
 	const s = p.toString();
-	return `${root}/${s ? `?${s}` : ""}`;
+	return `${root}${lang === "en" ? "/" : ""}${s ? `?${s}` : ""}`;
 }
 
-export function homePage(base: string, query: Browse = {}): string {
+export function homePage(
+	base: string,
+	query: Browse = {},
+	lang: Lang = "en",
+): string {
+	const t = dict(lang);
 	const root = rootOf(base);
+	const lroot = langRoot(root, lang);
+	const home = lang === "en" ? `${root}/` : lroot;
 	const kind = KINDS.some((k) => k.id === query.kind) ? query.kind : undefined;
 	const ring = RING_IDS.includes(query.ring ?? "") ? query.ring : undefined;
 	const checks = (query.check ?? "")
@@ -208,17 +239,21 @@ export function homePage(base: string, query: Browse = {}): string {
 	const f = facets(base0);
 	const link = (extra: Browse) =>
 		esc(
-			homeHref(root, {
-				q: query.q,
-				kind,
-				group: query.group,
-				mcp: query.mcp,
-				ring,
-				check,
-				category,
-				sort: sortKey,
-				...extra,
-			}),
+			homeHref(
+				lroot,
+				{
+					q: query.q,
+					kind,
+					group: query.group,
+					mcp: query.mcp,
+					ring,
+					check,
+					category,
+					sort: sortKey,
+					...extra,
+				},
+				lang,
+			),
 		);
 	const sub = (
 		href: string,
@@ -248,26 +283,28 @@ export function homePage(base: string, query: Browse = {}): string {
 			: checks.includes(id)
 				? f.total
 				: facets({ ...base0, check: toggled(id) }).total;
-	const filterRow = `<nav class="subtabs filters" aria-label="Filters"><span class="flabel">Maturity</span>${RING_FILTERS.map((x) => sub(link({ ring: ring === x.id ? undefined : x.id }), esc(x.label), ringCount(x.id), ring === x.id)).join("")}<span class="flabel">Works</span>${FILTER_CHECKS.map((c) => sub(link({ check: toggled(c.id) }), esc(c.label), checkCount(c.id), checks.includes(c.id))).join("")}</nav>`;
-	const none = `<div class="empty"><p><b>Nothing matches${query.q ? ` “${esc(query.q)}”` : " these filters"}.</b></p><ul><li>Try fewer or different words, like <a href="${root}/?q=docker">docker</a> or <a href="${root}/?q=k8s">k8s</a>.</li><li>Clear the filters and <a href="${root}/">browse everything</a>.</li><li>Looking for a path or a job? See <a href="${root}/journeys">Journeys</a> and <a href="${root}/roles">Roles</a>.</li><li>Missing from the store? <a href="${root}/publish">Add it.</a></li></ul></div>`;
+	const filterRow = `<nav class="subtabs filters" aria-label="${t.filtersAria}"><span class="flabel">${t.maturity}</span>${RING_FILTERS.map((x) => sub(link({ ring: ring === x ? undefined : x }), esc(t.rings[x] ?? x), ringCount(x), ring === x)).join("")}<span class="flabel">${t.works}</span>${FILTER_CHECKS.map((c) => sub(link({ check: toggled(c.id) }), esc(t.checks[c.id] ?? c.id), checkCount(c.id), checks.includes(c.id))).join("")}</nav>`;
+	const none = `<div class="empty"><p><b>${query.q ? t.noneFor(esc(query.q)) : t.noneFilters}</b></p><ul>${t.noneTips(root, lroot, home)}</ul></div>`;
 	return layout(
 		base,
 		{
-			path: "",
-			title: `${SITE.name}: ${SITE.tagline}`,
-			description: SITE.description,
+			path: pagePath(lang, ""),
+			title: `${SITE.name}: ${t.tagline}`,
+			description: t.description,
 			noindex: filtered,
+			lang,
+			translations: translationsOf(""),
 		},
-		`<section class="hero"><p class="eyebrow">Free · open source · no server, no database</p><h1>Every dev tool, agent skill and app, <em>in one free store</em></h1>
-<p class="lede">${esc(SITE.description)}</p>
-<form class="search" role="search" action="${root}/" method="get"><input type="search" name="q" value="${esc(query.q ?? "")}" placeholder="Search catalog" aria-label="Search the store">${kind ? `<input type="hidden" name="kind" value="${kind}">` : ""}<button type="submit">Search</button></form>
-<div class="callout"><b>Use this store from your AI</b><code>claude mcp add --transport http flisk-tools ${esc(base)}/mcp</code><small>Claude Code. Tools: search_store, get_listing. No key needed. <a href="${root}/listing/flisk-tools">More</a></small></div></section>
-${filtered ? "" : `<section class="start" aria-label="Start here"><a href="${root}/?q=docker"><b>Find a tool</b><small>Search ${counts("tool")} dev tools by what they do</small></a><a href="${root}/roles"><b>Which role fits me?</b><small>Type the tools you know</small></a><a href="${root}/journeys"><b>Learn a path</b><small>Seven levels, three routes</small></a><a href="${root}/ask?q=yarn+vs+pnpm+vs+bun"><b>Compare tools</b><small>Side by side, from the data</small></a></section>`}
-<nav class="subtabs" aria-label="Type">${sub(link({ kind: undefined }), "All", f.total, !kind)}${KINDS.map((k) => sub(link({ kind: k.id }), esc(k.plural), f.kinds[k.id] ?? 0, kind === k.id)).join("")}${sub(link({ mcp: !query.mcp, kind: undefined }), "With MCP", facets({ ...base0, mcp: true }).total, Boolean(query.mcp))}</nav>
-<details class="facetbox"${query.q || query.group || ring || check || category ? " open" : ""}><summary>Narrow it down: group, maturity, what it works with</summary><nav class="subtabs" aria-label="Group">${f.groups.map((g) => sub(link({ group: g.name }), esc(g.name), g.count, query.group === g.name)).join("")}</nav>
+		`<section class="hero"><p class="eyebrow">${t.eyebrow}</p><h1>${t.h1}</h1>
+<p class="lede">${esc(t.description)}</p>
+<form class="search" role="search" action="${home}" method="get"><input type="search" name="q" value="${esc(query.q ?? "")}" placeholder="${t.searchPlaceholder}" aria-label="${t.searchAria}">${kind ? `<input type="hidden" name="kind" value="${kind}">` : ""}<button type="submit">${t.searchBtn}</button></form>
+<div class="callout"><b>${t.calloutTitle}</b><code>claude mcp add --transport http flisk-tools ${esc(base)}/mcp</code><small>${t.calloutNote(`${lroot}/listing/flisk-tools`)}</small></div></section>
+${filtered ? "" : `<section class="start" aria-label="${t.startAria}"><a href="${home}?q=docker"><b>${t.startFind}</b><small>${t.startFindSub(counts("tool"))}</small></a><a href="${root}/roles"><b>${t.startRole}</b><small>${t.startRoleSub}</small></a><a href="${root}/journeys"><b>${t.startLearn}</b><small>${t.startLearnSub}</small></a><a href="${root}/ask?q=yarn+vs+pnpm+vs+bun"><b>${t.startCompare}</b><small>${t.startCompareSub}</small></a></section>`}
+<nav class="subtabs" aria-label="${t.typeAria}">${sub(link({ kind: undefined }), t.all, f.total, !kind)}${KINDS.map((k) => sub(link({ kind: k.id }), esc(t.kinds[k.id]?.plural ?? k.plural), f.kinds[k.id] ?? 0, kind === k.id)).join("")}${sub(link({ mcp: !query.mcp, kind: undefined }), t.withMcp, facets({ ...base0, mcp: true }).total, Boolean(query.mcp))}</nav>
+<details class="facetbox"${query.q || query.group || ring || check || category ? " open" : ""}><summary>${t.facetSummary}</summary><nav class="subtabs" aria-label="${t.groupAria}">${f.groups.map((g) => sub(link({ group: g.name }), esc(g.name), g.count, query.group === g.name)).join("")}</nav>
 ${
 	f.categories.length > 1
-		? `<nav class="subtabs" aria-label="Category"><span class="flabel">Category</span>${f.categories
+		? `<nav class="subtabs" aria-label="${t.categoryAria}"><span class="flabel">${t.category}</span>${f.categories
 				.slice(0, 14)
 				.map((c) =>
 					sub(
@@ -281,15 +318,15 @@ ${
 		: ""
 }
 ${filterRow}</details>
-${category ? `<p class="jumps"><span class="flabel">Category</span><a class="chip2" href="${link({ category: undefined })}">${esc(category)} ×</a></p>` : ""}
-${check ? `<p class="note">${esc(DX.criteria.find((c) => c.id === check)?.help ?? "")} This is the roadmap's checklist answer, not a test run here: check the tool's own page before relying on it. Many tools meet it, so combine it with a search.</p>` : ""}
-${topCompare ? `<p class="jumps"><span class="flabel">Choosing?</span><a class="chip2 jump-compare" href="${root}/ask?q=${encodeURIComponent(topCompare.map((t) => t.name).join(" vs "))}">Compare the top ${topCompare.length}: ${topCompare.map((t) => esc(t.name)).join(", ")}</a></p>` : ""}
-${jumps.length ? `<p class="jumps"><span class="flabel">Jump to</span>${jumps.map((j) => `<a class="chip2 jump-${j.kind}" href="${esc(j.href)}">${esc(j.label)}</a>`).join("")}</p>` : ""}
-<p class="count">${r.total} ${r.total === 1 ? "result" : "results"}${query.q ? ` for “${esc(query.q)}”` : ""} · Sort: ${(
+${category ? `<p class="jumps"><span class="flabel">${t.category}</span><a class="chip2" href="${link({ category: undefined })}">${esc(category)} ×</a></p>` : ""}
+${check ? `<p class="note">${t.checkNote(esc(DX.criteria.find((c) => c.id === check)?.help ?? ""))}</p>` : ""}
+${topCompare ? `<p class="jumps"><span class="flabel">${t.choosing}</span><a class="chip2 jump-compare" href="${root}/ask?q=${encodeURIComponent(topCompare.map((x) => x.name).join(" vs "))}">${t.compareTop(topCompare.length, topCompare.map((x) => esc(x.name)).join(", "))}</a></p>` : ""}
+${jumps.length ? `<p class="jumps"><span class="flabel">${t.jumpTo}</span>${jumps.map((j) => `<a class="chip2 jump-${j.kind}" href="${esc(j.href)}">${esc(j.label)}</a>`).join("")}</p>` : ""}
+<p class="count">${t.results(r.total, query.q ? esc(query.q) : "")} · ${t.sort}: ${(
 			[
-				[undefined, query.q ? "Best match" : "Official first"],
-				["stars", "Most starred"],
-				["easy", "Easiest to use"],
+				[undefined, query.q ? t.sortBest : t.sortOfficial],
+				["stars", t.sortStars],
+				["easy", t.sortEasy],
 			] as const
 		)
 			.map(([k, label]) =>
@@ -298,8 +335,8 @@ ${jumps.length ? `<p class="jumps"><span class="flabel">Jump to</span>${jumps.ma
 					: `<a href="${link({ sort: k })}">${label}</a>`,
 			)
 			.join(" · ")}</p>
-${r.items.length ? `<ul class="grid">${r.items.map((e) => card(root, e, checks.length ? checks.map((k) => FILTER_CHECKS.find((c) => c.id === k)?.label).join(" · ") : undefined)).join("")}</ul>` : none}
-<p class="pager"><span>${r.page > 1 ? `<a rel="prev" href="${link({ group: query.group, page: r.page - 1 })}">← Previous</a>` : ""}</span><span>Page ${r.page} of ${r.pages}</span><span>${r.page < r.pages ? `<a rel="next" href="${link({ group: query.group, page: r.page + 1 })}">Next →</a>` : ""}</span></p>`,
+${r.items.length ? `<ul class="grid">${r.items.map((e) => card(lroot, e, checks.length ? checks.map((k) => t.checks[k]).join(" · ") : undefined, lang)).join("")}</ul>` : none}
+<p class="pager"><span>${r.page > 1 ? `<a rel="prev" href="${link({ group: query.group, page: r.page - 1 })}">${t.prev}</a>` : ""}</span><span>${t.pageOf(r.page, r.pages)}</span><span>${r.page < r.pages ? `<a rel="next" href="${link({ group: query.group, page: r.page + 1 })}">${t.next}</a>` : ""}</span></p>`,
 		"browse",
 	);
 }
@@ -349,8 +386,9 @@ export function labPage(base: string, kindParam?: string): string {
 }
 
 /** What a visitor weighs a tool by: maturity ring, how easy, how big-system ready, and the checks it meets. */
-function glance(e: Entry): string {
+function glance(e: Entry, lang: Lang = "en"): string {
 	if (!e.ring) return "";
+	const t = dict(lang);
 	const ring = RING_DEFS.find((r) => r.id === e.ring);
 	const met = (e.dx ?? [])
 		.map((id) => DX.criteria.find((c) => c.id === id))
@@ -358,13 +396,15 @@ function glance(e: Entry): string {
 	const big = (e.parity ?? [])
 		.map((id) => PARITY.criteria.find((c) => c.id === id))
 		.filter(Boolean);
-	return `<h2>At a glance</h2><dl class="facts"><dt>Maturity</dt><dd><span class="rk r-${e.ring}">${esc(ring?.label ?? e.ring)}</span>: ${esc(ring?.help ?? "")}</dd><dt>Easy to use</dt><dd>${(e.dx?.length ?? 0) * 10} / 100</dd><dt>Big, real systems</dt><dd>${(e.parity?.length ?? 0) * 10} / 100</dd>${e.version ? `<dt>Latest release</dt><dd>${esc(e.version.replace(/^.*\//, ""))}${e.release ? `, ${esc(e.release)}` : ""}</dd>` : ""}${e.pushed ? `<dt>Last push</dt><dd>${esc(e.pushed)}</dd>` : ""}${e.created ? `<dt>Repository created</dt><dd>${esc(e.created)} (${esc(ageOf(e.created))} ago)</dd>` : ""}${e.archived ? `<dt>Status</dt><dd><span class="rk r-hold">Archived</span>: the repository is read-only and no longer maintained</dd>` : ""}</dl>
-${met.length ? `<p class="note">Easy to use because it: ${met.map((c) => (c?.id === "offline" ? `Runs offline, no account (${esc((c.help ?? "").replace(/\.$/, "").toLowerCase())})` : esc(c?.label ?? ""))).join(" · ")}</p>` : ""}${big.length ? `<p class="note">Fits big systems because it: ${big.map((c) => esc(c?.label ?? "")).join(" · ")}</p>` : ""}<p class="note">The ring and these checks are the <a href="https://roadmap.flisk.si" rel="noopener">DevEx Roadmap</a>'s checklist answers, not a test run here${DATA_FETCHED ? `; GitHub numbers fetched ${esc(DATA_FETCHED)}` : ""}.${e.evidence ? ` <a href="${esc(e.evidence)}" rel="noopener">Evidence for the ring</a>.` : ""}</p>`;
+	return `<h2>${t.glance}</h2><dl class="facts"><dt>${t.gMaturity}</dt><dd><span class="rk r-${e.ring}">${esc(lang === "en" ? (ring?.label ?? e.ring) : (t.rings[e.ring] ?? e.ring))}</span>: ${esc(ring?.help ?? "")}</dd><dt>${t.gEasy}</dt><dd>${(e.dx?.length ?? 0) * 10} / 100</dd><dt>${t.gBig}</dt><dd>${(e.parity?.length ?? 0) * 10} / 100</dd>${e.version ? `<dt>${t.gRelease}</dt><dd>${esc(e.version.replace(/^.*\//, ""))}${e.release ? `, ${esc(e.release)}` : ""}</dd>` : ""}${e.pushed ? `<dt>${t.gPush}</dt><dd>${esc(e.pushed)}</dd>` : ""}${e.created ? `<dt>${t.gCreated}</dt><dd>${esc(e.created)} (${esc(t.gAgo(ageOf(e.created, Date.now(), t)))})</dd>` : ""}${e.archived ? `<dt>${t.gStatus}</dt><dd><span class="rk r-hold">${t.archived}</span>: ${t.gArchived}</dd>` : ""}</dl>
+${met.length ? `<p class="note">${t.easyBecause} ${met.map((c) => (c?.id === "offline" ? `${esc(t.checks.offline)} (${esc((c.help ?? "").replace(/\.$/, "").toLowerCase())})` : esc(c?.label ?? ""))).join(" · ")}</p>` : ""}${big.length ? `<p class="note">${t.bigBecause} ${big.map((c) => esc(c?.label ?? "")).join(" · ")}</p>` : ""}<p class="note">${t.roadmapNote(DATA_FETCHED ? esc(DATA_FETCHED) : "")}${e.evidence ? ` <a href="${esc(e.evidence)}" rel="noopener">${t.evidence}</a>.` : ""}</p>`;
 }
 
-export function listingPage(base: string, e: Entry): string {
+export function listingPage(base: string, e: Entry, lang: Lang = "en"): string {
+	const t = dict(lang);
 	const root = rootOf(base);
-	const path = `listing/${e.id}`;
+	const lroot = langRoot(root, lang);
+	const path = pagePath(lang, `listing/${e.id}`);
 	const related = search({ group: e.group })
 		.items.filter((x) => x.id !== e.id)
 		.slice(0, 6);
@@ -382,100 +422,102 @@ export function listingPage(base: string, e: Entry): string {
 		base,
 		{
 			path,
-			title: `${e.name}: ${kindLabel(e.kind)}, ${e.group}`.slice(0, 60),
+			title: `${e.name}: ${kindName(t, e.kind)}, ${e.group}`.slice(0, 60),
 			description: `${e.tagline}. ${e.description}`.slice(0, 160),
 			crumbs: [{ name: e.name, path }],
+			lang,
+			translations: translationsOf(`listing/${e.id}`),
 		},
-		`<section class="detail" style="${color(e.group === "Agent skills" ? e.category : e.group)}">${sym(e)}<div><p class="eyebrow">${esc(kindLabel(e.kind))} · ${esc(e.category)}</p><h1>${esc(e.name)}</h1><p class="lede">${esc(e.tagline)}</p><p class="note">${esc(whatIs(e))}</p><p><a class="cta" href="${esc(e.url)}" rel="noopener">Open ${esc(e.name)}</a>${e.repo ? ` <a class="cta alt" href="https://github.com/${esc(e.repo)}" rel="noopener">GitHub</a>` : ""}</p></div></section>
+		`<section class="detail" style="${color(e.group === "Agent skills" ? e.category : e.group)}">${sym(e)}<div><p class="eyebrow">${esc(kindName(t, e.kind))} · ${esc(e.category)}</p><h1>${esc(e.name)}</h1><p class="lede">${esc(e.tagline)}</p><p class="note">${esc(whatIs(e, lang))}</p><p><a class="cta" href="${esc(e.url)}" rel="noopener">${esc(t.openName(e.name))}</a>${e.repo ? ` <a class="cta alt" href="https://github.com/${esc(e.repo)}" rel="noopener">GitHub</a>` : ""}</p></div></section>
 <p style="max-width:46rem">${esc(e.description)}</p>
-${e.kind === "skill" ? skillInstall(e) : ""}
-${e.install ? `<h2>Typical install</h2><pre>${esc(e.install)}</pre><p class="note">The usual way on macOS or Linux (Homebrew, npm or a script). For Windows and other systems, use the steps on the tool's own page.</p>` : ""}
-${sameName.length ? `<h2>Same name, other repositories</h2><p class="note">${sameName.length + 1} skills are called “${esc(e.name)}”. They are different files from different authors: compare their one-liners and sources. They also install into the same folder, so keep one, or rename the folder if you want both.</p><ul class="verdict">${sameName.map((x) => `<li><a href="${root}/listing/${x.id}">${esc(x.repo ?? x.id)}</a>${x.stars ? ` <span class="note">★ ${stars(x.stars)} (whole repo)</span>` : ""}: ${esc(x.tagline)}</li>`).join("")}</ul>` : ""}
-${e.mcp ? mcpPanel(e) : ""}
-<dl class="facts"><dt>Type</dt><dd>${esc(kindLabel(e.kind))}</dd><dt>Group</dt><dd><a href="${esc(homeHref(root, { group: e.group }))}">${esc(e.group)}</a></dd><dt>Category</dt><dd><a href="${esc(homeHref(root, { category: e.category }))}">${esc(e.category)}</a></dd>${e.author ? `<dt>By</dt><dd><a href="https://github.com/${esc(e.author)}" rel="noopener">@${esc(e.author)}</a>${e.official ? " (Flisk)" : ""}</dd>` : ""}${e.stars ? `<dt>${e.kind === "skill" ? "GitHub stars (whole repo)" : "GitHub stars"}</dt><dd>${e.stars.toLocaleString("en-US")}${e.repo ? ` <span class="note">(${esc(e.repo)})</span>` : ""}</dd>` : ""}${e.license ? `<dt>License</dt><dd>${esc(e.license)}</dd>` : ""}</dl>
-${glance(e)}
-${similar.length >= 1 && e.ring ? `<p><a class="cta alt" href="${root}/ask?q=${encodeURIComponent([e.name, ...similar.map((s) => s.name)].join(" vs "))}">Compare with ${similar.map((s) => esc(s.name)).join(" and ")}</a></p>` : ""}
-${related.length ? `<h2>More in ${esc(e.group)}</h2><ul class="grid">${related.map((x) => card(root, x)).join("")}</ul>` : ""}
-<h2>Read it from code</h2><pre>curl '${esc(base)}/api/tools/${e.id}'</pre>`,
+${e.kind === "skill" ? skillInstall(e, lang) : ""}
+${e.install ? `<h2>${t.typicalInstall}</h2><pre>${esc(e.install)}</pre><p class="note">${t.typicalInstallNote}</p>` : ""}
+${sameName.length ? `<h2>${t.sameNameTitle}</h2><p class="note">${t.sameNameNote(sameName.length + 1, esc(e.name))}</p><ul class="verdict">${sameName.map((x) => `<li><a href="${lroot}/listing/${x.id}">${esc(x.repo ?? x.id)}</a>${x.stars ? ` <span class="note">★ ${stars(x.stars)} ${t.wholeRepo}</span>` : ""}: ${esc(x.tagline)}</li>`).join("")}</ul>` : ""}
+${e.mcp ? mcpPanel(e, lang) : ""}
+<dl class="facts"><dt>${t.factType}</dt><dd>${esc(kindName(t, e.kind))}</dd><dt>${t.factGroup}</dt><dd><a href="${esc(homeHref(lroot, { group: e.group }, lang))}">${esc(e.group)}</a></dd><dt>${t.factCategory}</dt><dd><a href="${esc(homeHref(lroot, { category: e.category }, lang))}">${esc(e.category)}</a></dd>${e.author ? `<dt>${t.factBy}</dt><dd><a href="https://github.com/${esc(e.author)}" rel="noopener">@${esc(e.author)}</a>${e.official ? " (Flisk)" : ""}</dd>` : ""}${e.stars ? `<dt>${e.kind === "skill" ? t.factStarsRepo : t.factStars}</dt><dd>${e.stars.toLocaleString("en-US")}${e.repo ? ` <span class="note">(${esc(e.repo)})</span>` : ""}</dd>` : ""}${e.license ? `<dt>${t.factLicense}</dt><dd>${esc(e.license)}</dd>` : ""}</dl>
+${glance(e, lang)}
+${similar.length >= 1 && e.ring ? `<p><a class="cta alt" href="${root}/ask?q=${encodeURIComponent([e.name, ...similar.map((s) => s.name)].join(" vs "))}">${t.compareWith(similar.map((s) => esc(s.name)).join(` ${t.and} `))}</a></p>` : ""}
+${related.length ? `<h2>${t.moreIn(esc(e.group))}</h2><ul class="grid">${related.map((x) => card(lroot, x, undefined, lang)).join("")}</ul>` : ""}
+<h2>${t.readFromCode}</h2><pre>curl '${esc(base)}/api/tools/${e.id}'</pre>`,
 		"browse",
 	);
 }
 
-export function publishPage(base: string): string {
+export function publishPage(base: string, lang: Lang = "en"): string {
+	const t = dict(lang);
 	const root = rootOf(base);
 	return layout(
 		base,
 		{
-			path: "publish",
-			title: "Add yours to the store",
-			description:
-				`Sign in with GitHub and add your app, dev tool or agent skill to ${SITE.name} with one pull request. Free, open source.`.slice(
-					0,
-					160,
-				),
-			crumbs: [{ name: "Publish", path: "publish" }],
+			path: pagePath(lang, "publish"),
+			title: t.pubTitle,
+			description: t.pubDesc(SITE.name).slice(0, 160),
+			crumbs: [{ name: t.publish, path: pagePath(lang, "publish") }],
+			lang,
+			translations: translationsOf("publish"),
 		},
-		`<div class="prose"><p class="eyebrow">Publish</p><h1>Add yours to the <em>store</em></h1>
-<p class="lede">Browsing the store needs no sign-in. To add a listing, sign in with GitHub, fill in the form, and GitHub opens a pull request with it. When it is merged, it is in the store.</p>
-<details open><summary>Listing rules</summary><p class="note">A maintainer checks every pull request for: a public address that opens; an honest one-line description of what it does; open source or free to try; no duplicate of an existing listing; and for a skill, a real GitHub repo. There is no fixed review time. Maturity rings and scores come from the <a href="https://github.com/flisk-sh/roadmap" rel="noopener">DevEx Roadmap</a>'s checklist, so to get one, add the tool there with a source. Stars shown are GitHub's.</p></details>
-<details open><summary>What you will fill in</summary><p class="note">Type (app, dev tool or agent skill) · Name · Id (lowercase, dashes) · One line (up to 120 characters) · Description (up to 600) · Group · Category · Address (https) · GitHub repo (needed for a skill) · MCP server address or command (optional). No JavaScript? Add a file named <code>listings/&lt;your github login&gt;--&lt;id&gt;.json</code> in the repository instead, like this:</p><pre>{"kind":"tool","id":"link-checker","name":"Link Checker","tagline":"Find the broken links on a page","description":"Paste a page address and get every broken link on it.","group":"Web","category":"Quality","url":"https://example.com"}</pre></details>
-<ol class="steps"><li>Sign in with GitHub (top right). We read only your public login.</li><li>Describe your app, tool or skill below.</li><li>GitHub opens a ready pull request. On GitHub press the green <b>Commit changes…</b>, then <b>Propose changes</b>, then <b>Create pull request</b>.</li><li>A check confirms the file is yours and well formed. Then it is merged.</li></ol>
-<noscript><p>The form needs JavaScript. Without it, add a file named <code>listings/&lt;your github login&gt;--&lt;id&gt;.json</code> in the <a href="${esc(SITE.repo)}">repository</a>; the listings README shows the fields.</p></noscript>
+		`<div class="prose"><p class="eyebrow">${t.pubEyebrow}</p><h1>${t.pubH1}</h1>
+<p class="lede">${t.pubLede}</p>
+<details open><summary>${t.pubRules}</summary><p class="note">${t.pubRulesBody("https://github.com/flisk-sh/roadmap")}</p></details>
+<details open><summary>${t.pubFill}</summary><p class="note">${t.pubFillBody}</p><pre>{"kind":"tool","id":"link-checker","name":"Link Checker","tagline":"Find the broken links on a page","description":"Paste a page address and get every broken link on it.","group":"Web","category":"Quality","url":"https://example.com"}</pre></details>
+<ol class="steps">${t.pubSteps}</ol>
+<noscript><p>${t.pubNoscript(esc(SITE.repo))}</p></noscript>
 <form id="pub" hidden data-repo="${esc(SITE.repo)}">
 <p id="who" class="note"></p>
-<label>Type <select name="kind"><option value="app">App (a website or service)</option><option value="tool">Dev tool</option><option value="skill">Agent skill</option></select></label>
-<label>Name <input name="name" maxlength="60" required placeholder="Link Checker"></label>
-<label>Id (lowercase, dashes) <input name="id" maxlength="60" required pattern="[a-z0-9][a-z0-9\\-]{0,60}" placeholder="link-checker"></label>
-<label>One line, up to 120 characters <input name="tagline" maxlength="120" required placeholder="Find the broken links on a page"></label>
-<label>Description, up to 600 characters <textarea name="description" maxlength="600" rows="4" required></textarea></label>
-<label>Group <input name="group" maxlength="40" required placeholder="Web" list="dl-groups"></label>
-<label>Category <input name="category" maxlength="40" required placeholder="Quality" list="dl-cats"></label>
-<label>Address, https <input name="url" type="url" required placeholder="https://example.com"></label>
-<label>GitHub repo, owner/name (needed for skills) <input name="repo" placeholder="you/link-checker"></label>
-<label>MCP server address, https (if it has one) <input name="mcp_url" type="url" placeholder="https://example.com/mcp"></label>
-<label>Or the command of a local MCP server <input name="mcp_command" maxlength="120" placeholder="npx -y @you/your-mcp"></label>
+<label>${t.pubType} <select name="kind"><option value="app">${t.pubOptApp}</option><option value="tool">${t.pubOptTool}</option><option value="skill">${t.pubOptSkill}</option></select></label>
+<label>${t.pubName} <input name="name" maxlength="60" required placeholder="Link Checker"></label>
+<label>${t.pubId} <input name="id" maxlength="60" required pattern="[a-z0-9][a-z0-9\\-]{0,60}" placeholder="link-checker"></label>
+<label>${t.pubTagline} <input name="tagline" maxlength="120" required placeholder="${t.pubTaglinePh}"></label>
+<label>${t.pubDescription} <textarea name="description" maxlength="600" rows="4" required></textarea></label>
+<label>${t.pubGroup} <input name="group" maxlength="40" required placeholder="Web" list="dl-groups"></label>
+<label>${t.pubCategory} <input name="category" maxlength="40" required placeholder="Quality" list="dl-cats"></label>
+<label>${t.pubAddress} <input name="url" type="url" required placeholder="https://example.com"></label>
+<label>${t.pubRepo} <input name="repo" placeholder="you/link-checker"></label>
+<label>${t.pubMcpUrl} <input name="mcp_url" type="url" placeholder="https://example.com/mcp"></label>
+<label>${t.pubMcpCmd} <input name="mcp_command" maxlength="120" placeholder="npx -y @you/your-mcp"></label>
 <datalist id="dl-groups">${[...new Set(ENTRIES.map((x) => x.group))].map((g) => `<option value="${esc(g)}">`).join("")}</datalist><datalist id="dl-cats">${[
 			...new Set(ENTRIES.map((x) => x.category)),
 		]
 			.slice(0, 120)
 			.map((g) => `<option value="${esc(g)}">`)
 			.join("")}</datalist>
-<button type="submit">Open the pull request</button></form>
-<p id="need" class="note">Sign in with GitHub to see the form.</p></div>
+<button type="submit">${t.pubSubmit}</button></form>
+<p id="need" class="note">${t.pubNeed}</p></div>
 <script src="${root}/publish.js" defer></script>`,
 	);
 }
 
-export function aboutPage(base: string): string {
+export function aboutPage(base: string, lang: Lang = "en"): string {
+	const t = dict(lang);
 	return layout(
 		base,
 		{
-			path: "about",
-			title: "About and FAQ",
-			description:
-				`How ${SITE.name} works, what it stores and how to call it from code or an AI assistant. ${SITE.tagline}.`.slice(
-					0,
-					160,
-				),
-			jsonLd: [faqJsonLd()],
-			crumbs: [{ name: "About", path: "about" }],
+			path: pagePath(lang, "about"),
+			title: t.aboutTitle,
+			description: t.aboutDesc(SITE.name, t.tagline).slice(0, 160),
+			jsonLd: [faqJsonLd(lang)],
+			crumbs: [{ name: t.about, path: pagePath(lang, "about") }],
+			lang,
+			translations: translationsOf("about"),
 		},
-		`<div class="prose"><p class="eyebrow">About</p><h1>${esc(SITE.name)}</h1>
-<p class="lede">${esc(SITE.description)}</p>
-<h2>Questions</h2>
-<dl>${SITE.faq.map((f) => `<dt>${esc(f.q)}</dt><dd>${esc(f.a)}</dd>`).join("")}</dl>
-<h2>Use it from an AI assistant</h2>
+		`<div class="prose"><p class="eyebrow">${t.aboutEyebrow}</p><h1>${esc(SITE.name)}</h1>
+<p class="lede">${esc(t.description)}</p>
+<h2>${t.aboutQuestions}</h2>
+<dl>${t.faq.map((f) => `<dt>${esc(f.q)}</dt><dd>${esc(f.a)}</dd>`).join("")}</dl>
+<h2>${t.aboutAi}</h2>
 <pre>claude mcp add --transport http ${esc(SITE.name.toLowerCase().replace(/ /g, "-"))} ${esc(base)}/mcp</pre></div>`,
 	);
 }
 
-export function notFoundPage(base: string): string {
+export function notFoundPage(base: string, lang: Lang = "en"): string {
+	const t = dict(lang);
 	const root = rootOf(base);
-	return `<!doctype html><html lang="${SITE.lang}"><head>
+	const home = lang === "en" ? `${root}/` : langRoot(root, lang);
+	return `<!doctype html><html lang="${t.html}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Page not found · ${esc(SITE.name)}</title><meta name="robots" content="noindex">
+<title>${t.notFoundTitle} · ${esc(SITE.name)}</title><meta name="robots" content="noindex">
 <style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:15vh auto;padding:0 1.5rem;color:#18181b;background:#fff}a{color:#166534}@media(prefers-color-scheme:dark){body{color:#fafafa;background:#18181b}a{color:#86efac}}</style>
-</head><body><main><h1>Page not found</h1><p>There is no page at this address. <a href="${root}/">Search the store</a>.</p></main></body></html>`;
+</head><body><main><h1>${t.notFoundH1}</h1><p>${t.notFoundBody(home)}</p></main></body></html>`;
 }
 
 export function ratePage(base: string): string {
