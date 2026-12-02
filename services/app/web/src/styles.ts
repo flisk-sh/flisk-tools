@@ -21,6 +21,15 @@ a{color:var(--accent-text);text-underline-offset:3px}code,pre{font-family:var(--
 @media(max-width:480px){.gh-full{display:none}.gh-short{display:inline}.header-bar{gap:.5rem;flex-wrap:wrap}.nav{gap:.5rem;flex-wrap:wrap}}
 .gh-btn:hover,.theme-toggle:hover{background:var(--surface-2)}#gh-slot a.gh-btn:first-child:not([href^="https://github.com"]){background:var(--accent);color:var(--accent-ink)!important;border-color:transparent}
 @media(max-width:900px){.hook{display:none}}@media(max-width:560px){.nav .nav-extra{display:none}}
+.lang-pick{position:relative;flex-shrink:0}
+.lang-pick>summary{list-style:none;display:inline-flex;align-items:center;gap:.4rem;min-height:44px;padding:0 .8rem;white-space:nowrap;cursor:pointer;font-size:.8125rem;font-weight:600;color:var(--text);border:1px solid var(--line-strong);border-radius:999px;background:var(--surface-2)}
+.lang-pick>summary::-webkit-details-marker{display:none}.lang-pick>summary:hover,.lang-pick[open]>summary{background:var(--surface-3)}
+.lang-globe{flex:none}
+.nav .lang-menu{position:absolute;right:0;top:calc(100% + .35rem);z-index:20;display:grid;min-width:11rem;padding:.35rem;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;box-shadow:var(--shadow)}
+.nav .lang-menu a{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:44px;padding:.4rem .7rem;border-radius:8px;white-space:nowrap;color:var(--text);font-weight:500}
+.nav .lang-menu a:hover{background:var(--surface-2)}
+.nav .lang-menu a[aria-current="true"]{color:var(--accent-text)}
+.nav .lang-menu a[aria-current="true"]::after{content:"\\2713"}
 .views{display:flex;gap:.4rem;padding:.7rem 0 0;flex-wrap:wrap}
 .view-tab,.subtab{display:inline-flex;align-items:center;gap:.4rem;color:var(--muted);text-decoration:none;font-weight:600;font-size:.875rem;padding:.35rem .9rem;border-radius:999px;border:1px solid transparent}
 .view-tab:hover,.subtab:hover{color:var(--text);background:var(--surface-2)}

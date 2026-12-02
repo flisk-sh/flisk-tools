@@ -189,8 +189,79 @@ describe("English pages", () => {
 
 	it("keep English-only pages out of the language switch", async () => {
 		const { html } = await get("/radar");
-		expect(html).not.toContain('hreflang="pt-BR"');
+		// The pill still lists every language, but the translations of an English-only page go to their home pages.
+		expect(html).toContain(
+			'<a href="/pt-br" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>',
+		);
+		expect(html).not.toContain("/pt-br/radar");
 		expect(html).toContain('<html lang="en">');
+	});
+});
+
+describe("language pill", () => {
+	const pill = (html: string) =>
+		html.match(/<details class="lang-pick">([\s\S]*?)<\/details>/)?.[1] ?? "";
+	const rows = (html: string) =>
+		[
+			...pill(html).matchAll(
+				/<a href="([^"]*)" hreflang="([^"]+)" lang="([^"]+)"( aria-current="true")?>([^<]+)<\/a>/g,
+			),
+		].map((m) => ({
+			href: m[1],
+			hreflang: m[2],
+			current: m[4] !== undefined,
+			label: m[5],
+		}));
+
+	it("is a real details/summary labelled Language, showing the current short label", async () => {
+		const { html } = await get("/about");
+		expect(html).toContain(
+			'<details class="lang-pick"><summary aria-label="Language">',
+		);
+		expect(pill(html)).toContain("<span>EN</span>");
+		const pt = await get("/pt-br/about");
+		expect(pill(pt.html)).toContain("<span>PT</span>");
+		const es = await get("/es-ar/about");
+		expect(pill(es.html)).toContain("<span>ES</span>");
+	});
+
+	it("lists exactly this site's languages, English first, each in its own name", async () => {
+		const { html } = await get("/about");
+		expect(rows(html).map((r) => [r.hreflang, r.label])).toEqual(
+			LANGS.map((l) => [l.html, l.label]),
+		);
+	});
+
+	it("marks only the current language with aria-current", async () => {
+		for (const l of LANGS) {
+			const { html } = await get(`/${l.prefix}/about`.replace("//", "/"));
+			const current = rows(html).filter((r) => r.current);
+			expect(current.map((r) => r.hreflang)).toEqual([l.html]);
+		}
+	});
+
+	it("links each row to the same page in that language, or to its home page", async () => {
+		const { html } = await get("/about");
+		expect(rows(html).map((r) => r.href)).toEqual([
+			"/about",
+			"/pt-br/about",
+			"/es-ar/about",
+		]);
+		const radar = await get("/radar");
+		expect(rows(radar.html).map((r) => r.href)).toEqual([
+			"/radar",
+			"/pt-br",
+			"/es-ar",
+		]);
+	});
+
+	it("is not a redirect by browser language", async () => {
+		const res = await app.request("/", {
+			headers: { "accept-language": "pt-BR,pt;q=0.9" },
+		});
+		expect(res.status).toBe(200);
+		expect(res.headers.get("location")).toBeNull();
+		expect(await res.text()).toContain('<html lang="en">');
 	});
 });
 
