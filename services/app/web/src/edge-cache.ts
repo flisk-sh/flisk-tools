@@ -1,14 +1,16 @@
-// Every HTML page here is a pure function of its URL (the catalog is built in), so a rendered page is kept in the
-// data center's Cache API for 10 minutes. The three public crawler files can opt in to their own cache lifetime.
-// Rendering the home page with ~800 listings takes up to 15 ms of CPU, over
-// the Workers Free limit of 10 ms a request; a cache hit takes well under 1 ms. Cache API reads and writes are free
-// and do not count as Worker requests. Only URLs without a query string are kept: a filter view is rarer, and a crawler
-// on one must still reach the app's 301 (app.ts).
+// Every HTML page here is a pure function of its URL (the catalog is built in), so an anonymous non-crawler GET
+// page (including search and filter views) is kept in the data center's Cache API for 10 minutes. The three public
+// crawler files can opt in to their own cache lifetime. Rendering the home page with ~800 listings or a long search
+// query takes over the Workers Free limit of 10 ms a request; a cache hit takes well under 1 ms. Cache API reads and
+// writes are free and do not count as Worker requests.
+// Requests with a Cookie header bypass the cache, and crawlers on query-string URLs bypass the cache so they still
+// reach the app's 301 redirect (app.ts).
+import { isCrawler } from "./guard";
 
 const TTL_SECONDS = 600;
 // Browsers keep a page 5 minutes (a reload within that costs no Worker request); this cache keeps it 10.
 const CACHE_CONTROL = `public, max-age=300, s-maxage=${TTL_SECONDS}`;
-const SKIP = /^\/(api\/|mcp|health|ready)/;
+const SKIP = /^\/(api\/|mcp|health|ready|umux)/;
 
 // A content hash lets a repeat visit get a 304 instead of the whole page. It
 // changes on a deploy because the rendered HTML does, without a version file.
@@ -60,10 +62,14 @@ export async function withEdgeCache(
 	waitUntil: (p: Promise<unknown>) => void,
 ): Promise<Response> {
 	const url = new URL(request.url);
+	const hasCookie = Boolean(request.headers.get("cookie"));
+	const crawlerQuery =
+		Boolean(url.search) && isCrawler(request.headers.get("user-agent") ?? "");
 	if (
 		!cache ||
 		request.method !== "GET" ||
-		url.search ||
+		hasCookie ||
+		crawlerQuery ||
 		SKIP.test(url.pathname)
 	)
 		return render(request);
@@ -90,7 +96,9 @@ export async function withEdgeCache(
 			waitUntil(cache.put(key, res.clone()).catch(() => {}));
 		return res;
 	}
-	if (type !== "text/html") return res;
+	const cacheControl = res.headers.get("cache-control") ?? "";
+	if (type !== "text/html" || /\b(private|no-store)\b/i.test(cacheControl))
+		return res;
 	const stored = new Response(res.body, res);
 	// s-maxage is for this cache only; browsers keep revalidating as before (max-age=0).
 	stored.headers.set(

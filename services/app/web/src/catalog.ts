@@ -306,9 +306,10 @@ export function rank(query: Query): Entry[] {
 		"junior",
 	]);
 	const wantsEasy = typedWords.some((w) => EASY_WORDS.has(w));
+	// Cap the words to a maximum of 8 to prevent CPU spikes on long queries
 	const words = wantsEasy
-		? typedWords.filter((w) => !EASY_WORDS.has(w))
-		: typedWords;
+		? typedWords.filter((w) => !EASY_WORDS.has(w)).slice(0, 8)
+		: typedWords.slice(0, 8);
 	const pool = ENTRIES.filter((e) => haystackOk(e, query));
 	let matches: Entry[];
 	if (words.length === 0)

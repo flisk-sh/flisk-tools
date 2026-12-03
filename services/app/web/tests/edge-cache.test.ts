@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createApp } from "../src/app";
 import { type EdgeCache, withEdgeCache } from "../src/edge-cache";
+import { withSecurityHeaders } from "../src/security-headers";
 
 function memoryCache() {
 	const m = new Map<string, Response>();
@@ -27,11 +28,14 @@ const run = async (
 	url: string,
 	p: { render: (request: Request) => Response | Promise<Response> },
 	cache: EdgeCache,
-	method = "GET",
+	options: { method?: string; headers?: Record<string, string> } = {},
 ) => {
 	const waits: Promise<unknown>[] = [];
 	const res = await withEdgeCache(
-		new Request(url, { method }),
+		new Request(url, {
+			method: options.method ?? "GET",
+			headers: options.headers,
+		}),
 		p.render,
 		cache,
 		(w) => waits.push(w),
@@ -54,10 +58,103 @@ describe("edge cache for HTML pages", () => {
 		);
 		await run("https://t.test/about", p, cache);
 		expect(p.count()).toBe(2);
-		// a filter view always reaches the app (crawlers there get its 301)
-		await run("https://t.test/?kind=tool", p, cache);
-		await run("https://t.test/?kind=tool", p, cache);
-		expect(p.count()).toBe(4);
+		// anonymous search and filter views are cached per URL
+		expect(
+			await (await run("https://t.test/?kind=tool", p, cache)).text(),
+		).toBe("<p>3</p>");
+		const hit = await run("https://t.test/?kind=tool", p, cache);
+		expect(await hit.text()).toBe("<p>3</p>");
+		expect(hit.headers.get("cache-control")).toBe(
+			"public, max-age=300, s-maxage=600",
+		);
+		expect(p.count()).toBe(3);
+	});
+
+	it("caches repeated anonymous searches while preserving crawler redirects and cookie bypass", async () => {
+		const { cache } = memoryCache();
+		const app = createApp({ publicUrl: "https://tools.flisk.si/" });
+		let renders = 0;
+		const workerRequest = async (
+			url: string,
+			headers?: Record<string, string>,
+		) => {
+			const waits: Promise<unknown>[] = [];
+			const res = await withEdgeCache(
+				new Request(url, { headers }),
+				(req) => {
+					renders++;
+					return app.fetch(req);
+				},
+				cache,
+				(w) => waits.push(w),
+			).then(withSecurityHeaders);
+			await Promise.all(waits);
+			return res;
+		};
+
+		// Cookie-bearing request goes first: bypasses cache read and write
+		const authed = await workerRequest("https://tools.flisk.si/?q=docker", {
+			cookie: "session=abc",
+		});
+		expect(authed.status).toBe(200);
+		expect(authed.headers.get("cache-control")).toBe(
+			"private, max-age=0, no-store",
+		);
+		expect(renders).toBe(1);
+
+		// First anonymous request misses cache and populates it
+		const firstAnon = await workerRequest("https://tools.flisk.si/?q=docker");
+		expect(firstAnon.status).toBe(200);
+		expect(firstAnon.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+		expect(renders).toBe(2);
+
+		// Second anonymous request hits cache without invoking the app
+		const secondAnon = await workerRequest("https://tools.flisk.si/?q=docker");
+		expect(secondAnon.status).toBe(200);
+		expect(secondAnon.headers.get("cache-control")).toBe(
+			"public, max-age=300, s-maxage=600",
+		);
+		expect(secondAnon.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+		expect(secondAnon.headers.get("strict-transport-security")).toBe(
+			"max-age=31536000; includeSubDomains",
+		);
+		expect(await secondAnon.text()).toBe(await firstAnon.text());
+		expect(renders).toBe(2);
+
+		// Cookie-bearing request after cache population still bypasses cache
+		const authedAgain = await workerRequest(
+			"https://tools.flisk.si/?q=docker",
+			{
+				cookie: "session=abc",
+			},
+		);
+		expect(authedAgain.status).toBe(200);
+		expect(authedAgain.headers.get("cache-control")).toBe(
+			"private, max-age=0, no-store",
+		);
+		expect(renders).toBe(3);
+
+		// Crawlers on an already-cached search URL still reach the app and get 301
+		for (const ua of [
+			"Mozilla/5.0 (compatible; Amazonbot/0.1)",
+			"Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)",
+			"GPTBot/1.4",
+		]) {
+			const bot = await workerRequest("https://tools.flisk.si/?q=docker", {
+				"user-agent": ua,
+			});
+			expect(bot.status).toBe(301);
+			expect(bot.headers.get("location")).toBe("https://tools.flisk.si/");
+		}
+		expect(renders).toBe(6);
+
+		// User-triggered AI fetches (ChatGPT-User, Claude-User) are served 200 and use cache
+		const chatGptUser = await workerRequest(
+			"https://tools.flisk.si/?q=docker",
+			{ "user-agent": "ChatGPT-User/1.0" },
+		);
+		expect(chatGptUser.status).toBe(200);
+		expect(renders).toBe(6);
 	});
 
 	it("puts its own cache-control on a hit, not the zone's 4-hour browser TTL", async () => {
@@ -77,14 +174,32 @@ describe("edge cache for HTML pages", () => {
 		);
 	});
 
-	it("never caches the API, MCP, errors, non-HTML or non-GET", async () => {
+	it("never caches the API, MCP, errors, non-HTML, non-GET or private responses", async () => {
 		const { m, cache } = memoryCache();
-		for (const path of ["/api/tools", "/api/tools?q=readme", "/mcp", "/health"])
+		for (const path of [
+			"/api/tools",
+			"/api/tools?q=readme",
+			"/mcp",
+			"/health",
+			"/umux?c=7&e=7",
+		])
 			await run(`https://t.test${path}`, page(), cache);
 		await run("https://t.test/missing", page(404), cache);
 		await run("https://t.test/other.txt", page(200, "text/plain"), cache);
 		await run("https://t.test/robots.txt", page(200, "text/plain"), cache);
-		await run("https://t.test/", page(), cache, "POST");
+		await run("https://t.test/", page(), cache, { method: "POST" });
+		await withEdgeCache(
+			new Request("https://t.test/?q=secret"),
+			async () =>
+				new Response("<p>private</p>", {
+					headers: {
+						"content-type": "text/html",
+						"cache-control": "private, max-age=0, no-store",
+					},
+				}),
+			cache,
+			() => {},
+		);
 		expect(m.size).toBe(0);
 	});
 
