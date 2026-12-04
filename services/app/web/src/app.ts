@@ -181,7 +181,7 @@ export function createApp(options: AppOptions = {}) {
 	app.get("/", (c) => c.html(homePage(baseOf(c), homeQuery(c))));
 	app.get("/about", (c) => c.html(aboutPage(baseOf(c))));
 
-	// Translations: the same four pages (and a 404) under /pt-br/ and /es-ar/. See i18n.ts.
+	// Translations: the same four pages (and a 404) under /pt-br/, /es-ar/ and /zh/. See i18n.ts.
 	for (const l of LANGS) {
 		if (!l.prefix) continue;
 		app.get(`/${l.prefix}`, (c) =>

@@ -1,5 +1,5 @@
 // Languages. English is the default and lives at the root; each translation lives under its own prefix
-// (/pt-br/, /es-ar/) and has the same pages: home, about, publish, listing/<id> and a 404. The catalog itself
+// (/pt-br/, /es-ar/, /zh/) and has the same pages: home, about, publish, listing/<id> and a 404. The catalog itself
 // (names, one-liners, descriptions, the roadmap's checklist text) is data and stays English, and the view pages
 // (Compass, Radar, Lab, ...) are English only. Every translation is machine translated, and the footer says so.
 //
@@ -7,7 +7,7 @@
 
 import { SITE } from "./site";
 
-export type Lang = "en" | "pt-BR" | "es-AR";
+export type Lang = "en" | "pt-BR" | "es-AR" | "zh";
 
 export interface LangInfo {
 	code: Lang;
@@ -47,6 +47,14 @@ export const LANGS: LangInfo[] = [
 		og: "es_AR",
 		label: "Español (Argentina)",
 		short: "ES",
+	},
+	{
+		code: "zh",
+		prefix: "zh",
+		html: "zh-Hans",
+		og: "zh_CN",
+		label: "简体中文",
+		short: "中文",
 	},
 ];
 
@@ -897,7 +905,232 @@ const esAR: Dict = {
 		`No hay ninguna página en esta dirección. <a href="${home}">Buscá en la tienda</a>.`,
 };
 
-const DICTS: Record<Lang, Dict> = { en, "pt-BR": ptBR, "es-AR": esAR };
+const zh: Dict = {
+	html: "zh-Hans",
+	tagline: "所有开发者工具、智能体技能和应用,尽在一个免费商店",
+	description:
+		"免费开放的商店,汇集开发者工具、AI 智能体技能和 Flisk 应用。随意搜索,用 GitHub 登录即可添加你自己的作品。无需服务器,无需数据库。",
+	faq: [
+		{
+			q: "这是 Apify 的替代品吗?",
+			a: "它是同一类的商店:一个公开目录,任何人都可以在这里发现和发布工具。它只列出托管在别处的东西(网站、GitHub 仓库、智能体技能),而不是在我们付费的服务器上运行,因此托管零成本,也不保存任何数据。",
+		},
+		{
+			q: "商店里有什么?",
+			a: "Flisk 自己的应用、DevEx Roadmap 中的开发者工具和智能体技能(附实时 GitHub 星标数),以及大家通过 pull request 添加的条目。",
+		},
+		{
+			q: "如何添加我的工具?",
+			a: "在“发布”页面用 GitHub 登录,填写表单,GitHub 会为你的条目打开一个 pull request,内容是一个以你的登录名命名的 JSON 文件。审核并合并后,它就会出现在商店里。",
+		},
+		{
+			q: "用 GitHub 登录意味着什么?",
+			a: "它会通过 DevEx Roadmap 和 Pages 使用的同一登录方式,让本站在一小时内、仅在当前浏览器标签页中得知你的公开 GitHub 登录名。不会保存任何令牌,也不会向你的账号写入任何内容。",
+		},
+		{
+			q: "有 API 或 MCP 服务器吗?",
+			a: "有:/api/tools?q=docker 以 JSON 形式搜索目录,/mcp 是提供 search_store 和 get_listing 的 MCP 服务器,可用于 Claude、ChatGPT、Cursor 或 Codex。两者都不需要密钥。",
+		},
+	],
+	machineNote: "本页为机器翻译。欢迎母语者指正。",
+	catalogNote:
+		"条目的名称和描述,以及 Compass、Radar、Lab、Journeys、Roles、Skills、Compare 和 Portfolio 页面均为英文。",
+	signOut: "退出",
+	signInFull: "使用 GitHub 登录",
+	signInShort: "登录",
+	signInTitle: "我们只读取你的公开 GitHub 登录名。",
+	listingAs: "发布身份",
+	skip: "跳到内容",
+	hook: (n, a, t, s, m) =>
+		`${n} 个条目 · ${a} 个应用 · ${t} 个开发者工具 · ${s} 个智能体技能 · ${m} 个带 MCP 服务器 · 免费,浏览无需注册`,
+	primary: "主导航",
+	publish: "发布",
+	about: "关于",
+	theme: "主题",
+	switchTheme: "切换主题",
+	views: "视图",
+	browse: "浏览",
+	language: "语言",
+	footer: (name, repo, authorUrl, author, root) =>
+		`${name}:此处不保存任何数据,没有 Cookie。<a href="${repo}">开源</a>,由 <a href="${authorUrl}">${author}</a> 制作。工具和技能来自 <a href="https://roadmap.flisk.si" rel="noopener">DevEx Roadmap</a>;条目有误?<a href="${repo}/pulls" rel="noopener">在 GitHub 上修正</a>。<a href="${root}/rate" hreflang="en" lang="en">Rate this site</a>(英文,2 个问题)。`,
+	kinds: {
+		app: { label: "应用", plural: "应用" },
+		tool: { label: "开发者工具", plural: "开发者工具" },
+		skill: { label: "智能体技能", plural: "智能体技能" },
+	},
+	archived: "已归档",
+	archivedTitle: "已归档:不再维护",
+	maturityTitle: (ring) => `成熟度:${ring}`,
+	rings: {
+		adopt: "采用",
+		trial: "试用",
+		assess: "评估",
+		hold: "暂缓",
+	},
+	starsRepoTitle: "整个仓库的星标数",
+	starsTitle: "GitHub 星标",
+	repoWord: "仓库",
+	byFlisk: "Flisk 出品",
+	sourceRepo: "源码仓库",
+	eyebrow: "免费 · 开源 · 无服务器,无数据库",
+	h1: "所有开发者工具、智能体技能和应用,<em>尽在一个免费商店</em>",
+	searchPlaceholder: "搜索目录",
+	searchAria: "搜索商店",
+	searchBtn: "搜索",
+	calloutTitle: "在你的 AI 中使用这个商店",
+	calloutNote: (href) =>
+		`Claude Code。工具:search_store、get_listing。无需密钥。<a href="${href}">了解更多</a>`,
+	startAria: "从这里开始",
+	startFind: "找工具",
+	startFindSub: (n) => `按用途搜索 ${n} 个开发者工具`,
+	startRole: "哪个角色适合我?",
+	startRoleSub: "输入你会的工具",
+	startLearn: "学习路径",
+	startLearnSub: "七个等级,三条路线",
+	startCompare: "对比工具",
+	startCompareSub: "基于数据,并排比较",
+	typeAria: "类型",
+	all: "全部",
+	withMcp: "带 MCP",
+	facetSummary: "缩小范围:分组、成熟度、适用环境",
+	groupAria: "分组",
+	categoryAria: "分类",
+	category: "分类",
+	maturity: "成熟度",
+	works: "适用",
+	filtersAria: "筛选",
+	checks: {
+		offline: "可离线运行,无需账号",
+		"one-command": "一条命令即可启动",
+		"agent-ready": "AI 可以操作",
+		"cross-platform": "Mac、Linux、Windows",
+	},
+	noneFor: (q) => `没有与“${q}”匹配的内容。`,
+	noneFilters: "没有符合这些筛选条件的内容。",
+	noneTips: (root, lroot, home) =>
+		`<li>试试更少或不同的关键词,例如 <a href="${home}?q=docker">docker</a> 或 <a href="${home}?q=k8s">k8s</a>。</li><li>清除筛选条件,<a href="${home}">浏览全部</a>。</li><li>想找学习路径或职位?看看 <a href="${root}/journeys" hreflang="en" lang="en">Journeys</a> 和 <a href="${root}/roles" hreflang="en" lang="en">Roles</a>(英文)。</li><li>商店里没有?<a href="${lroot}/publish">添加它。</a></li>`,
+	checkNote: (help) =>
+		`${help} 这是 roadmap 检查清单的回答,并非在此处实际测试的结果:使用前请查看该工具自己的页面。许多工具都满足这一点,所以请结合搜索使用。`,
+	choosing: "还在挑选?",
+	compareTop: (n, names) => `对比前 ${n} 个:${names}`,
+	jumpTo: "跳转到",
+	results: (n, q) => `${n} 个结果${q ? `,关键词“${q}”` : ""}`,
+	sort: "排序",
+	sortBest: "最佳匹配",
+	sortOfficial: "官方优先",
+	sortStars: "星标最多",
+	sortEasy: "最易上手",
+	prev: "← 上一页",
+	next: "下一页 →",
+	pageOf: (p, n) => `第 ${p} 页,共 ${n} 页`,
+	openName: (name) => `打开 ${name}`,
+	github: "GitHub",
+	installIt: "安装",
+	skillNote1:
+		"技能是 AI 智能体读取的文件夹。把它放进智能体的技能文件夹:在 Claude Code 中,对所有项目生效用 <code>~/.claude/skills/</code>,只对单个项目生效用 <code>.claude/skills/</code>。",
+	skillNote2:
+		"大多数技能只有一个文件,所以用这条命令。它只会把该文件写入你的主目录;你可以先在 GitHub 上阅读 SKILL.md:",
+	skillNote3: "只有当技能文件夹里除了 SKILL.md 还有其他文件时,才改用这一条:",
+	typicalInstall: "常见安装方式",
+	typicalInstallNote:
+		"在 macOS 或 Linux 上的常规方式(Homebrew、npm 或脚本)。Windows 和其他系统请按该工具自己页面上的步骤操作。",
+	sameNameTitle: "同名,不同仓库",
+	sameNameNote: (n, name) =>
+		`有 ${n} 个技能都叫“${name}”。它们是不同作者的不同文件:请对比它们的简介和来源。它们还会安装到同一个文件夹,所以只保留一个,或者想两个都要就重命名文件夹。`,
+	wholeRepo: "(整个仓库)",
+	whatSkill:
+		"智能体技能:AI 编程智能体读取的文件。在 GitHub 上打开它,复制到智能体的技能文件夹。",
+	whatAppGithub: "GitHub 上的项目:打开它,阅读安装和运行方法。",
+	whatToolGithub: "一个开发者工具:它的 GitHub 页面有安装步骤。",
+	whatAppSite: (host) => `一个网站:在浏览器中打开 ${host}。`,
+	whatToolSite: (host) => `一个开发者工具:主页是 ${host},安装步骤就在那里。`,
+	mcpUse: "在你的 AI 中使用",
+	mcpNote:
+		"MCP 是 Claude 等 AI 助手接入工具的方式。运行一次下面的命令,你的助手就能使用它。",
+	mcpRemote: (url) => `远程服务器,无需密钥:<code>${url}</code>`,
+	mcpLocal: (cmd) => `本地服务器,在你的机器上运行:<code>${cmd}</code>`,
+	mcpRegistry: (id) => `。在官方 MCP Registry 中的名称为 <code>${id}</code>`,
+	mcpConfig: "或写入任意 MCP 客户端的配置:",
+	mcpTools: "工具:",
+	factType: "类型",
+	factGroup: "分组",
+	factCategory: "分类",
+	factBy: "作者",
+	factStars: "GitHub 星标",
+	factStarsRepo: "GitHub 星标(整个仓库)",
+	factLicense: "许可证",
+	glance: "概览",
+	gMaturity: "成熟度",
+	gEasy: "易于使用",
+	gBig: "适合大型真实系统",
+	gRelease: "最新版本",
+	gPush: "最近推送",
+	gCreated: "仓库创建时间",
+	gAgo: (age) => `${age}前`,
+	gStatus: "状态",
+	gArchived: "该仓库为只读,不再维护",
+	easyBecause: "易于使用,因为它:",
+	bigBecause: "适合大型系统,因为它:",
+	roadmapNote: (fetched) =>
+		`成熟度环和这些检查项是 <a href="https://roadmap.flisk.si" rel="noopener">DevEx Roadmap</a> 检查清单的回答,并非在此处实际测试的结果${fetched ? `;GitHub 数据获取于 ${fetched}` : ""}。`,
+	evidence: "成熟度环的依据",
+	compareWith: (names) => `与 ${names} 对比`,
+	and: "和",
+	moreIn: (group) => `${group} 中的更多内容`,
+	readFromCode: "通过代码读取",
+	year: (n) => `${n} 年`,
+	month: (n) => `${n} 个月`,
+	pubTitle: "把你的作品添加到商店",
+	pubDesc: (name) =>
+		`用 GitHub 登录,通过一个 pull request 把你的应用、开发者工具或智能体技能添加到 ${name}。免费,开源。`,
+	pubEyebrow: "发布",
+	pubH1: "把你的作品添加到<em>商店</em>",
+	pubLede:
+		"浏览商店无需登录。要添加条目,请用 GitHub 登录并填写表单,GitHub 会为它打开一个 pull request。合并后,它就会出现在商店里。",
+	pubRules: "收录规则",
+	pubRulesBody: (roadmap) =>
+		`维护者会检查每个 pull request:公开且可打开的地址;对其功能诚实的一句话描述;开源或可免费试用;不与现有条目重复;如果是技能,需要一个真实的 GitHub 仓库。没有固定的审核时间。成熟度环和评分来自 <a href="${roadmap}" rel="noopener">DevEx Roadmap</a> 的检查清单,因此想获得它们,请在那里添加该工具并附上来源。显示的星标数来自 GitHub。`,
+	pubFill: "你需要填写的内容",
+	pubFillBody:
+		"类型(应用、开发者工具或智能体技能)· 名称 · Id(小写,用连字符)· 一句话(最多 120 个字符)· 描述(最多 600)· 分组 · 分类 · 地址(https)· GitHub 仓库(技能必填)· MCP 服务器地址或命令(可选)。没有 JavaScript?请改为在仓库中添加一个名为 <code>listings/&lt;你的 github 登录名&gt;--&lt;id&gt;.json</code> 的文件,如下所示:",
+	pubSteps:
+		"<li>用 GitHub 登录(右上角)。我们只读取你的公开登录名。</li><li>在下方描述你的应用、工具或技能。</li><li>GitHub 会打开一个现成的 pull request。在 GitHub 上点击绿色的 <b>Commit changes…</b>,然后点 <b>Propose changes</b>,再点 <b>Create pull request</b>。</li><li>检查会确认文件属于你且格式正确,然后合并。</li>",
+	pubNoscript: (repo) =>
+		`表单需要 JavaScript。没有它的话,请在<a href="${repo}">仓库</a>中添加一个名为 <code>listings/&lt;你的 github 登录名&gt;--&lt;id&gt;.json</code> 的文件;listings 的 README 列出了各字段。`,
+	pubType: "类型",
+	pubOptApp: "应用(网站或服务)",
+	pubOptTool: "开发者工具",
+	pubOptSkill: "智能体技能",
+	pubName: "名称",
+	pubId: "Id(小写,用连字符)",
+	pubTagline: "一句话,最多 120 个字符",
+	pubTaglinePh: "找出页面上的失效链接",
+	pubDescription: "描述,最多 600 个字符",
+	pubGroup: "分组",
+	pubCategory: "分类",
+	pubAddress: "地址,https",
+	pubRepo: "GitHub 仓库,所有者/名称(技能必填)",
+	pubMcpUrl: "MCP 服务器地址,https(如果有)",
+	pubMcpCmd: "或本地 MCP 服务器的命令",
+	pubSubmit: "打开 pull request",
+	pubNeed: "请用 GitHub 登录以查看表单。",
+	aboutTitle: "关于与常见问题",
+	aboutDesc: (name, tagline) =>
+		`${name} 如何运作、保存什么,以及如何通过代码或 AI 助手调用它。${tagline}。`,
+	aboutEyebrow: "关于",
+	aboutQuestions: "问题",
+	aboutAi: "在 AI 助手中使用",
+	notFoundTitle: "页面未找到",
+	notFoundH1: "页面未找到",
+	notFoundBody: (home) => `此地址没有页面。<a href="${home}">搜索商店</a>。`,
+};
+
+const DICTS: Record<Lang, Dict> = {
+	en,
+	"pt-BR": ptBR,
+	"es-AR": esAR,
+	zh,
+};
 
 export const dict = (lang: Lang = "en"): Dict => DICTS[lang];
 

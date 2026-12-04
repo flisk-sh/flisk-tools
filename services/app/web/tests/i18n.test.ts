@@ -22,22 +22,39 @@ const SHARED = [
 const TRANSLATIONS = LANGS.filter((l) => l.prefix);
 
 describe("languages", () => {
-	it("are Brazilian Portuguese and Argentine Spanish next to English", () => {
-		expect(LANGS.map((l) => l.html)).toEqual(["en", "pt-BR", "es-AR"]);
-		expect(LANGS.map((l) => l.og)).toEqual(["en_US", "pt_BR", "es_AR"]);
+	it("are Brazilian Portuguese, Argentine Spanish and Chinese next to English", () => {
+		expect(LANGS.map((l) => l.html)).toEqual([
+			"en",
+			"pt-BR",
+			"es-AR",
+			"zh-Hans",
+		]);
+		expect(LANGS.map((l) => l.og)).toEqual([
+			"en_US",
+			"pt_BR",
+			"es_AR",
+			"zh_CN",
+		]);
 		expect(pagePath("pt-BR", "")).toBe("pt-br");
 		expect(pagePath("es-AR", "listing/x")).toBe("es-ar/listing/x");
 		expect(pagePath("en", "about")).toBe("about");
 		expect(langOfPath("pt-br/about")).toBe("pt-BR");
 		expect(langOfPath("es-ar")).toBe("es-AR");
 		expect(langOfPath("pt-brasil")).toBe("en");
+		expect(pagePath("zh", "about")).toBe("zh/about");
+		expect(langOfPath("zh")).toBe("zh");
+		expect(langOfPath("zh/listing/x")).toBe("zh");
+		expect(langOfPath("zhuang")).toBe("en");
 	});
 
 	it("keep the search and description lengths that search results show whole", () => {
 		for (const l of LANGS) {
 			const t = dict(l.code);
 			expect(t.tagline.length).toBeLessThanOrEqual(70);
-			expect(t.description.length).toBeGreaterThanOrEqual(110);
+			// Chinese packs far more into a character than the alphabetic languages do.
+			expect(t.description.length).toBeGreaterThanOrEqual(
+				l.code === "zh" ? 50 : 110,
+			);
 			expect(t.description.length).toBeLessThanOrEqual(220);
 			expect(t.faq).toHaveLength(5);
 		}
@@ -49,6 +66,8 @@ describe("languages", () => {
 		expect(es.calloutTitle).toBe("Usá esta tienda desde tu IA");
 		expect(es.pubSubmit).not.toMatch(/\bhaz\b|\bpulsa\b/);
 		expect(dict("pt-BR").skip).toBe("Pular para o conteúdo");
+		expect(dict("zh").skip).toBe("跳到内容");
+		expect(dict("zh").signInFull).toBe("使用 GitHub 登录");
 	});
 });
 
@@ -185,7 +204,11 @@ describe("English pages", () => {
 		expect(html).toContain(
 			'hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>',
 		);
+		expect(html).toContain(
+			'<link rel="alternate" hreflang="zh-Hans" href="https://tool.test/zh">',
+		);
 		expect(html).not.toContain(dict("pt-BR").machineNote);
+		expect(html).not.toContain(dict("zh").machineNote);
 	});
 
 	it("list every language in the pill on an English-only page, with the translations' home pages", async () => {
@@ -224,6 +247,8 @@ describe("language pill", () => {
 		expect(pill(pt.html)).toContain("<span>PT</span>");
 		const es = await get("/es-ar/about");
 		expect(pill(es.html)).toContain("<span>ES</span>");
+		const zh = await get("/zh/about");
+		expect(pill(zh.html)).toContain("<span>中文</span>");
 	});
 
 	it("lists exactly this site's languages, English first, each in its own name", async () => {
@@ -247,12 +272,14 @@ describe("language pill", () => {
 			"/about",
 			"/pt-br/about",
 			"/es-ar/about",
+			"/zh/about",
 		]);
 		const radar = await get("/radar");
 		expect(rows(radar.html).map((r) => r.href)).toEqual([
 			"/radar",
 			"/pt-br",
 			"/es-ar",
+			"/zh",
 		]);
 	});
 
