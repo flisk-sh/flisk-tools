@@ -44,6 +44,13 @@ export function parseProxyMode(value: string | undefined): ProxyMode {
 	return value === "last-forwarded" || value === "cloudflare" ? value : "none";
 }
 
+const CRAWLER = /bot\b|bot\/|crawler|spider|slurp|facebookexternalhit/i;
+
+/** Automated crawlers (excluding user-triggered fetches such as ChatGPT-User or Claude-User). */
+export function isCrawler(userAgent: string): boolean {
+	return CRAWLER.test(userAgent) && !/-User\b/.test(userAgent);
+}
+
 /** The client address for rate limiting. */
 export function clientIp(
 	headers: Headers,

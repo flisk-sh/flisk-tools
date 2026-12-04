@@ -7,6 +7,7 @@ import {
 	mcpCommand,
 	PAGE_SIZE,
 	problem,
+	rank,
 	search,
 } from "../src/catalog";
 import { PUBLISH_JS, SIGNIN_JS } from "../src/client";
@@ -78,6 +79,39 @@ describe("search", () => {
 	it("returns nothing for a query that matches nothing real", () => {
 		expect(search({ q: "zzzz-no-such-thing" }).total).toBe(0);
 	});
+
+	it("caps queries at 8 content words while preserving ranking for shorter queries", () => {
+		const q7 = "docker kubernetes postgres redis nginx terraform ansible";
+		const q8 = `${q7} prometheus`;
+		const q9 = `${q8} grafana`;
+		const q21 =
+			"docker kubernetes postgres redis nginx terraform ansible prometheus grafana loki tempo mimir alertmanager jaeger opentelemetry envoy istio linkerd cilium falco trivy";
+
+		const r7 = rank({ q: q7 }).map((e) => e.id);
+		const r8 = rank({ q: q8 }).map((e) => e.id);
+		const r9 = rank({ q: q9 }).map((e) => e.id);
+		const r21 = rank({ q: q21 }).map((e) => e.id);
+
+		// 8th word still participates in ranking (shorter queries <= 8 words are unchanged)
+		expect(r7).not.toEqual(r8);
+		expect(r8.slice(0, 5)).toEqual([
+			"docker-desktop",
+			"ansible",
+			"prometheus",
+			"terraform",
+			"docker-compose",
+		]);
+		// Words beyond the 8th are ignored
+		expect(r9).toEqual(r8);
+		expect(r21).toEqual(r8);
+
+		// Stop words and easy-modifier words are filtered before applying the 8-word cap
+		const withStopAndEasy = rank({
+			q: `the best easy tool for ${q9}`,
+		}).map((e) => e.id);
+		const exactEasy8 = rank({ q: `easy ${q8}` }).map((e) => e.id);
+		expect(withStopAndEasy).toEqual(exactEasy8);
+	});
 });
 
 describe("pages", () => {
@@ -136,6 +170,21 @@ describe("pages", () => {
 			await app.request("/?q=%3Cscript%3Ealert(1)%3C/script%3E")
 		).text();
 		expect(html).not.toContain("<script>alert");
+	});
+
+	it("marks anonymous search pages cacheable and cookie-bearing searches private", async () => {
+		const anon = await app.request("/?q=docker");
+		expect(anon.status).toBe(200);
+		expect(anon.headers.get("cache-control")).toBe(
+			"public, max-age=300, s-maxage=600",
+		);
+		const authed = await app.request("/?q=docker", {
+			headers: { cookie: "session=abc" },
+		});
+		expect(authed.status).toBe(200);
+		expect(authed.headers.get("cache-control")).toBe(
+			"private, max-age=0, no-store",
+		);
 	});
 
 	it("gives each listing a page that opens where it lives, and 404s an unknown one", async () => {

@@ -7,6 +7,7 @@ import { PORTFOLIO_JS, PUBLISH_JS, SIGNIN_JS } from "./client";
 import { SEO_CACHE_CONTROL } from "./edge-cache";
 import {
 	clientIp,
+	isCrawler,
 	type ProxyMode,
 	RateLimiter,
 	securityHeaders,
@@ -68,8 +69,6 @@ function loadAssets(): Map<string, { body: Uint8Array; type: string }> {
 	return files;
 }
 
-const CRAWLER = /bot\b|bot\/|crawler|spider|slurp|facebookexternalhit/i;
-
 export function createApp(options: AppOptions = {}) {
 	const proxy = options.proxy ?? "none";
 	const limit = new RateLimiter(options.callsPerMinute ?? 120, 60 * 1000);
@@ -118,8 +117,7 @@ export function createApp(options: AppOptions = {}) {
 		if (
 			url.search &&
 			(c.req.method === "GET" || c.req.method === "HEAD") &&
-			CRAWLER.test(ua) &&
-			!/-User\b/.test(ua)
+			isCrawler(ua)
 		)
 			return c.body(null, 301, {
 				location: `${baseOf(c)}${url.pathname}`,
@@ -150,13 +148,28 @@ export function createApp(options: AppOptions = {}) {
 		await next();
 		for (const [k, v] of Object.entries(securityHeaders()))
 			if (!c.res.headers.has(k)) c.res.headers.set(k, v);
+		const url = new URL(c.req.url);
 		// A filtered view (any query string) is not a page to index or to follow links from: see robotsTxt().
 		if (
 			c.req.method === "GET" &&
-			new URL(c.req.url).search &&
+			url.search &&
 			!c.res.headers.has("x-robots-tag")
 		)
 			c.res.headers.set("x-robots-tag", "noindex, nofollow");
+		// Anonymous search/filter responses are cacheable; cookie-bearing requests stay private.
+		if (
+			c.req.method === "GET" &&
+			url.pathname === "/" &&
+			url.search &&
+			c.res.status === 200 &&
+			!c.res.headers.has("cache-control")
+		)
+			c.res.headers.set(
+				"cache-control",
+				c.req.header("cookie")
+					? "private, max-age=0, no-store"
+					: "public, max-age=300, s-maxage=600",
+			);
 	});
 
 	app.get("/health", (c) =>
