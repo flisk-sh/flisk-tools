@@ -162,8 +162,8 @@ describe("files for crawlers", () => {
 		);
 		expect(xml).toContain("<loc>https://tool.test/about</loc>");
 		expect(xml).toContain("<loc>https://tool.test/listing/readme-score</loc>");
-		// 8 pages that are English only, and 3 + every listing in each of the 3 languages.
-		expect(xml.match(/<url>/g)).toHaveLength(8 + 3 * (3 + ENTRIES.length));
+		// 8 pages that are English only, and 3 + every listing in each of the 4 languages.
+		expect(xml.match(/<url>/g)).toHaveLength(8 + 4 * (3 + ENTRIES.length));
 	});
 
 	it("llms.txt, the manifest and security.txt", async () => {
