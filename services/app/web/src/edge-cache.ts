@@ -3,13 +3,15 @@
 // crawler files can opt in to their own cache lifetime. Rendering the home page with ~800 listings or a long search
 // query takes over the Workers Free limit of 10 ms a request; a cache hit takes well under 1 ms. Cache API reads and
 // writes are free and do not count as Worker requests.
-// Requests with a Cookie header bypass the cache, and crawlers on query-string URLs bypass the cache so they still
-// reach the app's 301 redirect (app.ts).
+// Requests with an app Cookie header bypass the cache; Cloudflare's own cookies (cf_clearance and friends) do not.
+// Crawlers on query-string URLs bypass the cache so they still reach the app's 301 redirect (app.ts).
 import { isCrawler } from "./guard";
 
 const TTL_SECONDS = 600;
 // Browsers keep a page 5 minutes (a reload within that costs no Worker request); this cache keeps it 10.
 const CACHE_CONTROL = `public, max-age=300, s-maxage=${TTL_SECONDS}`;
+// A 404 for a guessed listing id is cheap and stable; one minute stops crawler fan-out.
+const NOT_FOUND_CACHE_CONTROL = "public, max-age=60, s-maxage=60";
 const SKIP = /^\/(api\/|mcp|health|ready|umux)/;
 
 // A content hash lets a repeat visit get a 304 instead of the whole page. It
@@ -55,6 +57,18 @@ async function withEtag(request: Request, res: Response): Promise<Response> {
 	return out;
 }
 
+// Cloudflare's own cookies (cf_clearance from the bot challenge, __cf_bm, _cfuvid)
+// say nothing about who the visitor is, so they must not defeat the cache: a crawler
+// that passes the challenge carries cf_clearance on every request.
+export function hasAppCookie(header: string | null | undefined): boolean {
+	if (!header) return false;
+	for (const part of header.split(";")) {
+		const name = part.split("=")[0]?.trim();
+		if (name && !/^_?c?f_|^__cf/i.test(name)) return true;
+	}
+	return false;
+}
+
 export async function withEdgeCache(
 	request: Request,
 	render: (request: Request) => Response | Promise<Response>,
@@ -62,7 +76,7 @@ export async function withEdgeCache(
 	waitUntil: (p: Promise<unknown>) => void,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	const hasCookie = Boolean(request.headers.get("cookie"));
+	const hasCookie = hasAppCookie(request.headers.get("cookie"));
 	const crawlerQuery =
 		Boolean(url.search) && isCrawler(request.headers.get("user-agent") ?? "");
 	if (
@@ -81,11 +95,25 @@ export async function withEdgeCache(
 		const fresh = new Response(hit.body, hit);
 		fresh.headers.set(
 			"cache-control",
-			seoType ? SEO_CACHE_CONTROL : CACHE_CONTROL,
+			seoType
+				? SEO_CACHE_CONTROL
+				: hit.status === 404
+					? NOT_FOUND_CACHE_CONTROL
+					: CACHE_CONTROL,
 		);
 		return withEtag(request, fresh);
 	}
 	const res = await render(request);
+	// Cache the "no such listing" page briefly: bots probe /listing/<guess> by the
+	// thousand, and an uncached 404 invokes this Worker on every guess.
+	if (res.status === 404 && !res.headers.has("set-cookie")) {
+		const missType = res.headers.get("content-type")?.split(";")[0]?.trim();
+		if (missType !== "text/html") return res;
+		const stored = new Response(res.body, res);
+		stored.headers.set("cache-control", NOT_FOUND_CACHE_CONTROL);
+		waitUntil(cache.put(key, stored.clone()).catch(() => {}));
+		return stored;
+	}
 	if (res.status !== 200 || res.headers.has("set-cookie")) return res;
 	const type = res.headers.get("content-type")?.split(";")[0]?.trim();
 	if (seoType) {

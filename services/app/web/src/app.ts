@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { ASSETS } from "./assets.generated";
 import { ENTRIES, findEntry, search } from "./catalog";
 import { PORTFOLIO_JS, PUBLISH_JS, SIGNIN_JS } from "./client";
-import { SEO_CACHE_CONTROL } from "./edge-cache";
+import { hasAppCookie, SEO_CACHE_CONTROL } from "./edge-cache";
 import {
 	clientIp,
 	isCrawler,
@@ -166,7 +166,7 @@ export function createApp(options: AppOptions = {}) {
 		)
 			c.res.headers.set(
 				"cache-control",
-				c.req.header("cookie")
+				hasAppCookie(c.req.header("cookie"))
 					? "private, max-age=0, no-store"
 					: "public, max-age=300, s-maxage=600",
 			);

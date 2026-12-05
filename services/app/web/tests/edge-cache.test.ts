@@ -184,7 +184,7 @@ describe("edge cache for HTML pages", () => {
 			"/umux?c=7&e=7",
 		])
 			await run(`https://t.test${path}`, page(), cache);
-		await run("https://t.test/missing", page(404), cache);
+		// A 404 HTML page is cached on purpose, for a minute: see "crawler traffic" below.
 		await run("https://t.test/other.txt", page(200, "text/plain"), cache);
 		await run("https://t.test/robots.txt", page(200, "text/plain"), cache);
 		await run("https://t.test/", page(), cache, { method: "POST" });
@@ -270,5 +270,45 @@ describe("edge cache for HTML pages", () => {
 			put: () => Promise.reject(new Error("y")),
 		};
 		expect((await run("https://t.test/", p, broken)).status).toBe(200);
+	});
+});
+
+describe("crawler traffic", () => {
+	it("lets Cloudflare's own cookies through to the cache, app sessions still bypass", async () => {
+		const { cache } = memoryCache();
+		const p = page();
+		// A crawler that passed the bot challenge carries cf_clearance on every request.
+		await run("https://t.test/listing/citable", p, cache, {
+			headers: { cookie: "cf_clearance=abc; __cf_bm=def" },
+		});
+		const hit = await run("https://t.test/listing/citable", p, cache, {
+			headers: { cookie: "cf_clearance=abc" },
+		});
+		expect(p.count()).toBe(1);
+		expect(hit.headers.get("cache-control")).toBe(
+			"public, max-age=300, s-maxage=600",
+		);
+		// An app session (anything not a Cloudflare cookie) still bypasses.
+		const p2 = page();
+		await run("https://t.test/listing/citable", p2, cache, {
+			headers: { cookie: "session=abc" },
+		});
+		await run("https://t.test/listing/citable", p2, cache, {
+			headers: { cookie: "session=abc" },
+		});
+		expect(p2.count()).toBe(2);
+	});
+
+	it("caches the 404 page for a guessed listing id", async () => {
+		const { cache } = memoryCache();
+		const p = page(404);
+		const first = await run("https://t.test/listing/asdf", p, cache);
+		expect(first.status).toBe(404);
+		expect(first.headers.get("cache-control")).toBe(
+			"public, max-age=60, s-maxage=60",
+		);
+		const again = await run("https://t.test/listing/asdf", p, cache);
+		expect(again.status).toBe(404);
+		expect(p.count()).toBe(1);
 	});
 });
