@@ -15,7 +15,7 @@
     "rename": "bun scripts/rename.ts"
   },
   "dependencies": {
-    "hono": "^4.13.21"
+    "hono": "^5.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
