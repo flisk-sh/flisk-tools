@@ -71,5 +71,8 @@
     "privacy-page": "report"
   },
   "status": "active",
-  "owner": "@odykyi"
+  "owner": "@odykyi",
+  "mcp_server": {
+    "url": "https://tools.flisk.si/mcp"
+  }
 }
