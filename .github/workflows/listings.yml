@@ -49,7 +49,7 @@ jobs:
           done
       - name: The catalog builds
         working-directory: services/app/web
-        run: bun install && bun run catalog && git diff --quiet -- src/catalog.generated.json || echo "::notice::The generated catalog changes after merge."
+        run: bun install --frozen-lockfile && bun run catalog && git diff --quiet -- src/catalog.generated.json || echo "::notice::The generated catalog changes after merge."
 
   refresh:
     name: Refresh the catalog
@@ -64,7 +64,7 @@ jobs:
         with:
           bun-version: 1.4.3
       - working-directory: services/app/web
-        run: bun install && bun run catalog
+        run: bun install --frozen-lockfile && bun run catalog
       - name: Commit the new catalog
         run: |
           git diff --quiet -- services/app/web/src/catalog.generated.json && exit 0
