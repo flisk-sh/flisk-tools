@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+	bunDirectory,
 	generateDependabotConfig,
 	serviceDirectories,
 } from "../scripts/dependabot-config";
@@ -30,8 +31,9 @@ describe("Dependabot configuration", () => {
 		expect(content).toBe(generateDependabotConfig());
 	});
 
-	it("uses the configured service directories for Bun and Docker", () => {
-		expect(bunDirectories).toEqual(serviceDirectories);
+	it("reads Bun updates from the root lockfile and Docker from each service", () => {
+		expect(bunDirectories).toEqual([bunDirectory]);
+		expect(existsSync(join(root, "bun.lock"))).toBe(true);
 		expect(dockerDirectories).toEqual(serviceDirectories);
 	});
 
