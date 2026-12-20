@@ -25,6 +25,7 @@ import {
 } from "./pages";
 import { cleanName, meString, parseMe, portfolioMarkdown } from "./portfolio";
 import {
+	esc,
 	ICONS,
 	llmsTxt,
 	mcpServerCard,
@@ -100,7 +101,9 @@ export function createApp(options: AppOptions = {}) {
 			fwdHost && /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(fwdHost)
 				? fwdHost
 				: url.host;
-		return `${proto}://${host}${/^(\/[\w.-]+)+$/.test(prefix) ? prefix : ""}`;
+		return esc(
+			`${proto}://${host}${/^(\/[\w.-]+)+$/.test(prefix) ? prefix : ""}`,
+		);
 	};
 
 	const limited = (c: { req: { raw: Request }; env: unknown }) => {
