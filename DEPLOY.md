@@ -1,5 +1,9 @@
 # Deploy on Cloudflare Workers
 
+Merging to `main` deploys it: `.github/workflows/deploy.yml` runs the shared `flisk-sh/.github` deploy-worker workflow
+(tests, `wrangler deploy` from `services/app/web`, then a check of the live URL). The command below is for a first
+deploy or a manual one.
+
 tools.flisk.si is a Cloudflare Worker (`flisk-tools`) running the Hono app in `services/app/web/`. No server, no
 database, no keys.
 
