@@ -29,7 +29,7 @@ export function parseMe(raw: string | undefined): Me {
 
 export const meString = (me: Me) =>
 	Object.keys(me)
-		.sort()
+		.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 		.map((id) => `${id}${me[id]}`)
 		.join(",");
 
