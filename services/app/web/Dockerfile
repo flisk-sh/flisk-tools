@@ -7,13 +7,16 @@ FROM oven/bun:1.4
 WORKDIR /app
 
 # Copy package files (bun.lock is optional: a Flisk workspace keeps it at the project root)
-COPY package.json bun.lock* ./
+COPY package.json ./
 
 # Install dependencies
 RUN bun install --ignore-scripts
 
 # Copy source
-COPY . .
+COPY biome.json package.json service.json tsconfig.json tsconfig.test.json wrangler.toml ./
+COPY brand ./brand
+COPY scripts ./scripts
+COPY src ./src
 
 # Build if needed
 RUN bun run build
