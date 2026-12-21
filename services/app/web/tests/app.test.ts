@@ -126,6 +126,15 @@ describe("pages", () => {
 			"https://tool.test/about?x=1",
 		);
 
+		const odd = await app.request("/about/?a%20b=c%26d&e=%C3%A9");
+		expect(odd.headers.get("location")).toBe(
+			"https://tool.test/about?a%20b=c%26d&e=%C3%A9",
+		);
+		const evil = await app.request("/about/?next=https://evil.test/");
+		expect(evil.headers.get("location")).toBe(
+			"https://tool.test/about?next=https%3A%2F%2Fevil.test%2F",
+		);
+
 		expect((await app.request("/")).status).toBe(200);
 	});
 

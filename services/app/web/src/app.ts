@@ -70,6 +70,20 @@ function loadAssets(): Map<string, { body: Uint8Array; type: string }> {
 	return files;
 }
 
+/** The characters a URL part may keep as they are. */
+const SAFE_CHARS =
+	"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+
+/** Writes text again one character at a time: a kept character comes from SAFE_CHARS, any other is percent-encoded. */
+export function safeText(text: string): string {
+	let out = "";
+	for (const ch of text) {
+		const i = SAFE_CHARS.indexOf(ch);
+		out += i >= 0 ? SAFE_CHARS.charAt(i) : encodeURIComponent(ch);
+	}
+	return out;
+}
+
 export function createApp(options: AppOptions = {}) {
 	const proxy = options.proxy ?? "none";
 	const limit = new RateLimiter(options.callsPerMinute ?? 120, 60 * 1000);
@@ -149,19 +163,22 @@ export function createApp(options: AppOptions = {}) {
 		const url = new URL(c.req.url);
 		const path = url.pathname;
 		if (path.length > 1 && path.endsWith("/")) {
-			// Each segment is decoded and encoded again, so the redirect names a path on this site and nothing else.
+			// Each segment is decoded, then written again one character at a time from a fixed alphabet, so the redirect
+			// names a path on this site and nothing else.
 			let canonical: string;
 			try {
 				canonical = path
 					.replace(/\/$/, "")
 					.split("/")
-					.map((segment) => encodeURIComponent(decodeURIComponent(segment)))
+					.map((segment) => safeText(decodeURIComponent(segment)))
 					.join("/");
 			} catch {
 				return next();
 			}
-			// The query is parsed and written again, so it carries pairs and nothing else.
-			const query = new URLSearchParams(url.search).toString();
+			// The query is parsed and written again with the same alphabet, so it carries pairs and nothing else.
+			const query = [...new URLSearchParams(url.search)]
+				.map(([k, v]) => `${safeText(k)}=${safeText(v)}`)
+				.join("&");
 			const base = baseOf(c);
 			const target = `${base}${canonical}${query ? `?${query}` : ""}`;
 			// Only an address under this site is ever sent as the Location.
