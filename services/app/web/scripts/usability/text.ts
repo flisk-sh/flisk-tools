@@ -11,7 +11,7 @@ html = html
 	.replace(/<(script|style|svg|head)[\s\S]*?<\/\1>/gi, "")
 	.replace(
 		/<a [^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
-		(_m, href, inner) =>
+		(_m: string, href: string, inner: string) =>
 			`${inner
 				.split("<")
 				.map((part, i) =>
