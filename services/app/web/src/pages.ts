@@ -204,7 +204,7 @@ export function homePage(
 	const root = rootOf(base);
 	const lroot = langRoot(root, lang);
 	const home = lang === "en" ? `${root}/` : lroot;
-	const kind = KINDS.some((k) => k.id === query.kind) ? query.kind : undefined;
+	const kind = KINDS.find((k) => k.id === query.kind)?.id;
 	const ring = RING_IDS.includes(query.ring ?? "") ? query.ring : undefined;
 	const checks = (query.check ?? "")
 		.split(",")

@@ -1,7 +1,12 @@
 // Copies the tools and agent skills of flisk-sh/roadmap into catalog/roadmap.json, the way the store lists them.
 //   bun scripts/import-roadmap.ts ../path/to/roadmap
 // Then `bun run catalog` builds src/catalog.generated.json from catalog/ and listings/.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
 import { join, resolve, sep } from "node:path";
 import type { Entry } from "../src/catalog";
 
@@ -12,10 +17,10 @@ if (!process.argv[2]) {
 	);
 	process.exit(1);
 }
-// Reads a file under <checkout>/_data, and refuses a name that climbs out of it.
-const dataDir = join(dir, "_data");
+// Reads a file under <checkout>/_data, and refuses a name that climbs out of it (also through a symbolic link).
+const dataDir = realpathSync(join(dir, "_data"));
 const readData = (file: string) => {
-	const full = resolve(dataDir, file);
+	const full = realpathSync(resolve(dataDir, file));
 	if (!full.startsWith(dataDir + sep))
 		throw new Error(`${file} is outside ${dataDir}`);
 	return readFileSync(full, "utf8");
