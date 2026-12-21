@@ -85,5 +85,9 @@
   "owner": "@odykyi",
   "mcp_server": {
     "url": "https://tools.flisk.si/mcp"
+  },
+  "endowment": {
+    "unit": "MCP tool calls",
+    "count": "https://tools.flisk.si/api/count"
   }
 }
