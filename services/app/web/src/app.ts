@@ -2,7 +2,7 @@
 // opens a pull request. Everything else is the site around it: SEO files, icons, the catalog API and MCP.
 import { Hono } from "hono";
 import { ASSETS } from "./assets.generated";
-import { ENTRIES, findEntry, search } from "./catalog";
+import { ENTRIES, findEntry, KINDS, search } from "./catalog";
 import { PORTFOLIO_JS, PUBLISH_JS, SIGNIN_JS } from "./client";
 import { hasAppCookie, SEO_CACHE_CONTROL } from "./edge-cache";
 import {
@@ -160,7 +160,12 @@ export function createApp(options: AppOptions = {}) {
 			} catch {
 				return next();
 			}
-			return c.redirect(`${baseOf(c)}${canonical}${url.search}`, 301);
+			// The query is parsed and written again, so it carries pairs and nothing else.
+			const query = new URLSearchParams(url.search).toString();
+			return c.redirect(
+				`${baseOf(c)}${canonical}${query ? `?${query}` : ""}`,
+				301,
+			);
 		}
 		return next();
 	});
@@ -201,17 +206,23 @@ export function createApp(options: AppOptions = {}) {
 	// Pages
 	const knownGroup = (group: string | undefined) =>
 		ENTRIES.some((e) => e.group === group) ? group : undefined;
+	const idChars = (v: string | undefined) =>
+		v === undefined ? undefined : v.replace(/[^\w,-]/g, "").slice(0, 200);
+	const sortOf = (v: string | undefined) =>
+		v === "stars" ? "stars" : v === "easy" ? "easy" : undefined;
 	const homeQuery = (c: {
 		req: { query: (name: string) => string | undefined };
 	}) => ({
 		q: (c.req.query("q") ?? "").replace(/[<>"'`]/g, "").slice(0, 100),
-		kind: c.req.query("kind"),
+		// Each filter is rebuilt from the catalog's own values (or reduced to id characters), never the query's text.
+		kind: KINDS.find((k) => k.id === c.req.query("kind"))?.id,
 		group: knownGroup(c.req.query("group")),
 		mcp: c.req.query("mcp") === "1",
-		ring: c.req.query("ring"),
-		check: c.req.query("check"),
-		category: c.req.query("category"),
-		sort: c.req.query("sort"),
+		ring: idChars(c.req.query("ring")),
+		check: idChars(c.req.query("check")),
+		category: ENTRIES.find((e) => e.category === c.req.query("category"))
+			?.category,
+		sort: sortOf(c.req.query("sort")),
 		page: Number(c.req.query("page")) || 1,
 	});
 	app.get("/", (c) => c.html(homePage(baseOf(c), homeQuery(c))));

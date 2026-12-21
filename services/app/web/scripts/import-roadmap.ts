@@ -19,7 +19,10 @@ if (!process.argv[2]) {
 }
 // Reads a file under <checkout>/_data, and refuses a name that climbs out of it (also through a symbolic link).
 const dataDir = realpathSync(join(dir, "_data"));
+const DATA_FILE = /^(?:(?:tools|skills)\/)?[\w.-]+\.(?:ya?ml|json)$/;
 const readData = (file: string) => {
+	if (!DATA_FILE.test(file) || file.includes(".."))
+		throw new Error(`${file} is not a data file name`);
 	const full = realpathSync(resolve(dataDir, file));
 	if (!full.startsWith(dataDir + sep))
 		throw new Error(`${file} is outside ${dataDir}`);
