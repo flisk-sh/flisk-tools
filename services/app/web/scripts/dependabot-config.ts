@@ -6,15 +6,23 @@ const root = join(import.meta.dir, "../../../..");
 // Maintain service directories in this single list.
 export const serviceDirectories = ["/services/app/web"];
 
+// The workspace has one bun.lock, at the root. Bun updates read it from "/": run from a service directory, Dependabot bumped
+// that package.json without the lockfile, and every `bun install --frozen-lockfile` then failed.
+export const bunDirectory = "/";
+
 export function generateDependabotConfig(): string {
-	const updates = serviceDirectories.flatMap((directory) =>
-		["bun", "docker"].map(
-			(ecosystem) => `  - package-ecosystem: ${ecosystem}
+	const updates = [
+		`  - package-ecosystem: bun
+    directory: ${bunDirectory}
+    schedule:
+      interval: weekly`,
+		...serviceDirectories.map(
+			(directory) => `  - package-ecosystem: docker
     directory: ${directory}
     schedule:
       interval: weekly`,
 		),
-	);
+	];
 
 	updates.push(`  - package-ecosystem: github-actions
     directory: /
