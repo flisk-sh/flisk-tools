@@ -92,9 +92,10 @@ export function createApp(options: AppOptions = {}) {
 		const prefix = c.req.header("x-forwarded-prefix") ?? "";
 		const url = new URL(c.req.url);
 		const fwdProto = c.req.header("x-forwarded-proto");
+		// A literal, never the header's own text.
 		const proto =
 			fwdProto === "http" || fwdProto === "https"
-				? fwdProto
+				? (["http", "https"] as const).find((p) => p === fwdProto)
 				: url.protocol.replace(":", "");
 		const fwdHost = c.req.header("x-forwarded-host");
 		const host =
@@ -148,7 +149,17 @@ export function createApp(options: AppOptions = {}) {
 		const url = new URL(c.req.url);
 		const path = url.pathname;
 		if (path.length > 1 && path.endsWith("/")) {
-			const canonical = path.replace(/\/$/, "");
+			// Each segment is decoded and encoded again, so the redirect names a path on this site and nothing else.
+			let canonical: string;
+			try {
+				canonical = path
+					.replace(/\/$/, "")
+					.split("/")
+					.map((segment) => encodeURIComponent(decodeURIComponent(segment)))
+					.join("/");
+			} catch {
+				return next();
+			}
 			return c.redirect(`${baseOf(c)}${canonical}${url.search}`, 301);
 		}
 		return next();
