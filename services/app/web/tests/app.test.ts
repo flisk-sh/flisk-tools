@@ -558,3 +558,37 @@ describe("skills page search", () => {
 		expect(html).toContain("search the whole store");
 	});
 });
+
+describe("untrusted request input", () => {
+	const open = createApp({});
+	it("ignores a forwarded host or protocol that is not a plain host or http(s)", async () => {
+		const res = await open.request("/about/", {
+			headers: {
+				"x-forwarded-host": "evil.example/@x",
+				"x-forwarded-proto": "javascript",
+			},
+		});
+		expect(res.status).toBe(301);
+		const location = res.headers.get("location") ?? "";
+		expect(location).not.toContain("evil.example");
+		expect(location).not.toContain("javascript");
+		expect(location.endsWith("/about")).toBe(true);
+	});
+	it("keeps a well-formed forwarded host on the redirect", async () => {
+		const res = await open.request("/about/", {
+			headers: {
+				"x-forwarded-host": "tools.example:8443",
+				"x-forwarded-proto": "https",
+			},
+		});
+		expect(res.headers.get("location")).toBe(
+			"https://tools.example:8443/about",
+		);
+	});
+	it("drops markup characters from the search text", async () => {
+		const res = await open.request("/?q=%3Cscript%3E%22x%22");
+		const html = await res.text();
+		expect(html).not.toContain("<script>x");
+		expect(html).toContain('value="scriptx"');
+	});
+});

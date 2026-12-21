@@ -11,7 +11,7 @@ if ! status="$(gh api "repos/${repo}" --jq .delete_branch_on_merge)"; then
   exit 2
 fi
 
-if [ "$status" != "true" ]; then
+if [[ "$status" != "true" ]]; then
   echo "❌ Error: 'Automatically delete head branches' is turned OFF for ${repo}." >&2
   echo "Turn it on: gh repo edit ${repo} --delete-branch-on-merge" >&2
   exit 1

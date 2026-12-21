@@ -43,7 +43,8 @@ const sd = Math.sqrt(
 		0,
 	) / Math.max(1, answers.length - 1),
 );
-const ci = answers.length > 1 ? 1.96 * (sd / Math.sqrt(answers.length)) : NaN;
+const ci =
+	answers.length > 1 ? 1.96 * (sd / Math.sqrt(answers.length)) : Number.NaN;
 console.log(`UMUX-Lite from ${answers.length} answers`);
 console.log(
 	`  capabilities meet my requirements: ${avg("capabilities").toFixed(2)} / 7`,

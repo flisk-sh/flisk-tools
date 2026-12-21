@@ -380,7 +380,7 @@ export function labPage(base: string, kindParam?: string): string {
 <div class="lab">${[...blocks]
 			.map(
 				([name, list]) =>
-					`<section class="lab-block" style="${color(name)}"><h3>${esc(name)} <small>${list.length}</small></h3><div class="lab-grid">${list.map(tile).join("")}</div></section>`,
+					`<section class="lab-block" style="${color(name)}"><h3>${esc(name)} <small>${list.length}</small></h3><div class="lab-grid">${list.map((e, i) => tile(e, i)).join("")}</div></section>`,
 			)
 			.join("")}</div>
 <p class="legend">Number: rank in its block · top right: license · symbol: first letters of the name</p>`,

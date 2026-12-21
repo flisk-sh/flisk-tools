@@ -2,7 +2,7 @@
 //   bun scripts/import-roadmap.ts ../path/to/roadmap
 // Then `bun run catalog` builds src/catalog.generated.json from catalog/ and listings/.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import type { Entry } from "../src/catalog";
 
 const dir = resolve(process.argv[2] ?? "");
@@ -12,13 +12,17 @@ if (!process.argv[2]) {
 	);
 	process.exit(1);
 }
+// Reads a file under <checkout>/_data, and refuses a name that climbs out of it.
+const dataDir = join(dir, "_data");
+const readData = (file: string) => {
+	const full = resolve(dataDir, file);
+	if (!full.startsWith(dataDir + sep))
+		throw new Error(`${file} is outside ${dataDir}`);
+	return readFileSync(full, "utf8");
+};
 const yaml = (file: string) =>
-	Bun.YAML.parse(readFileSync(join(dir, "_data", file), "utf8")) as Record<
-		string,
-		unknown
-	>[];
-const json = (file: string) =>
-	JSON.parse(readFileSync(join(dir, "_data", file), "utf8"));
+	Bun.YAML.parse(readData(file)) as Record<string, unknown>[];
+const json = (file: string) => JSON.parse(readData(file));
 
 const families = new Map(
 	yaml("families.yml").map((f) => [f.id, f.name as string]),
@@ -98,10 +102,7 @@ for (const file of readdirSync(join(dir, "_data/skills")).filter((f) =>
 // The rubric, rings, families, roles, journeys and skill categories behind the Compass, Radar, Journeys, Roles and
 // Skills views.
 const parse = (file: string) =>
-	Bun.YAML.parse(readFileSync(join(dir, "_data", file), "utf8")) as Record<
-		string,
-		unknown
-	>;
+	Bun.YAML.parse(readData(file)) as Record<string, unknown>;
 const rubric = parse("rubric.yml");
 const views = {
 	fetched: String(json("github.json").fetched ?? "").slice(0, 10),

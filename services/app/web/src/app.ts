@@ -25,6 +25,7 @@ import {
 } from "./pages";
 import { cleanName, meString, parseMe, portfolioMarkdown } from "./portfolio";
 import {
+	esc,
 	ICONS,
 	llmsTxt,
 	mcpServerCard,
@@ -90,10 +91,19 @@ export function createApp(options: AppOptions = {}) {
 		if (options.publicUrl) return options.publicUrl.replace(/\/$/, "");
 		const prefix = c.req.header("x-forwarded-prefix") ?? "";
 		const url = new URL(c.req.url);
+		const fwdProto = c.req.header("x-forwarded-proto");
 		const proto =
-			c.req.header("x-forwarded-proto") ?? url.protocol.replace(":", "");
-		const host = c.req.header("x-forwarded-host") ?? url.host;
-		return `${proto}://${host}${/^(\/[\w.-]+)+$/.test(prefix) ? prefix : ""}`;
+			fwdProto === "http" || fwdProto === "https"
+				? fwdProto
+				: url.protocol.replace(":", "");
+		const fwdHost = c.req.header("x-forwarded-host");
+		const host =
+			fwdHost && /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(fwdHost)
+				? fwdHost
+				: url.host;
+		return esc(
+			`${proto}://${host}${/^(\/[\w.-]+)+$/.test(prefix) ? prefix : ""}`,
+		);
 	};
 
 	const limited = (c: { req: { raw: Request }; env: unknown }) => {
@@ -178,12 +188,14 @@ export function createApp(options: AppOptions = {}) {
 	app.get("/ready", (c) => c.json({ ready: true }));
 
 	// Pages
+	const knownGroup = (group: string | undefined) =>
+		ENTRIES.some((e) => e.group === group) ? group : undefined;
 	const homeQuery = (c: {
 		req: { query: (name: string) => string | undefined };
 	}) => ({
-		q: (c.req.query("q") ?? "").slice(0, 100),
+		q: (c.req.query("q") ?? "").replace(/[<>"'`]/g, "").slice(0, 100),
 		kind: c.req.query("kind"),
-		group: c.req.query("group"),
+		group: knownGroup(c.req.query("group")),
 		mcp: c.req.query("mcp") === "1",
 		ring: c.req.query("ring"),
 		check: c.req.query("check"),
