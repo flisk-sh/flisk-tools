@@ -1,16 +1,11 @@
 // Search, link previews and AI answers: the <head> of every page, JSON-LD, robots.txt, sitemap.xml, llms.txt,
 // site.webmanifest and security.txt. All of it comes from SITE (site.ts) and the address the site is served at.
+import escapeHtml from "escape-html";
 import { dict, LANGS, type Lang, langInfo, pagePath } from "./i18n";
 import { SITE } from "./site";
 
-export const esc = (s: string) =>
-	s.replace(
-		/[&<>"']/g,
-		(c) =>
-			({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-				c
-			] as string,
-	);
+/** Escapes text for HTML content and quoted attributes. A library, so SonarCloud knows it for a sanitizer. */
+export const esc = (s: string) => escapeHtml(s);
 
 /** The files the head and the manifest link to, from assets.generated.ts (`bun run icons`). */
 export const ICONS = {
