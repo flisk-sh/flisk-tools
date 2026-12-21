@@ -9,8 +9,17 @@ import {
 } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import type { Entry } from "../src/catalog";
+import { only, PATH_CHARS } from "../src/safe-text";
 
-const dir = resolve(process.argv[2] ?? "");
+// The checkout path is rebuilt from path characters only, and refused when that changes it or climbs with "..".
+const given = process.argv[2] ?? "";
+const dir = resolve(only(given, PATH_CHARS));
+if (only(given, PATH_CHARS) !== given || given.split("/").includes("..")) {
+	console.error(
+		"The checkout path has a character this script does not accept.",
+	);
+	process.exit(1);
+}
 if (!process.argv[2]) {
 	console.error(
 		"Usage: bun scripts/import-roadmap.ts <path to a flisk-sh/roadmap checkout>",

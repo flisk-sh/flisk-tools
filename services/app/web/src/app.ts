@@ -24,6 +24,7 @@ import {
 	ratePage,
 } from "./pages";
 import { cleanName, meString, parseMe, portfolioMarkdown } from "./portfolio";
+import { HOST_CHARS, only, URL_CHARS } from "./safe-text";
 import {
 	esc,
 	ICONS,
@@ -100,10 +101,10 @@ export function createApp(options: AppOptions = {}) {
 		const fwdHost = c.req.header("x-forwarded-host");
 		const host =
 			fwdHost && /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(fwdHost)
-				? fwdHost
-				: url.host;
+				? only(fwdHost, HOST_CHARS)
+				: only(url.host, HOST_CHARS);
 		return esc(
-			`${proto}://${host}${/^(\/[\w.-]+)+$/.test(prefix) ? prefix : ""}`,
+			`${proto}://${host}${/^(\/[\w.-]+)+$/.test(prefix) ? only(prefix, `${HOST_CHARS}/_`) : ""}`,
 		);
 	};
 
@@ -157,11 +158,12 @@ export function createApp(options: AppOptions = {}) {
 					.split("/")
 					.map((segment) => encodeURIComponent(decodeURIComponent(segment)))
 					.join("/");
+				canonical = only(canonical, URL_CHARS);
 			} catch {
 				return next();
 			}
 			// The query is parsed and written again, so it carries pairs and nothing else.
-			const query = new URLSearchParams(url.search).toString();
+			const query = only(new URLSearchParams(url.search).toString(), URL_CHARS);
 			const base = baseOf(c);
 			const target = `${base}${canonical}${query ? `?${query}` : ""}`;
 			// Only an address under this site is ever sent as the Location.
