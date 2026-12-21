@@ -5,6 +5,15 @@ main = "src/worker.ts"
 compatibility_date = "2026-10-01"
 routes = [{ pattern = "tools.flisk.si", custom_domain = true }]
 
+# Pages that never depend on the query, written to public/ before every deploy (src/static-pages.ts). Cloudflare serves
+# them without running the Worker, so they cost none of the account's 100,000 free requests a day. Any other path falls
+# through to the Worker.
+[build]
+command = "bun scripts/static-pages.ts"
+
+[assets]
+directory = "./public"
+
 [vars]
 PUBLIC_URL = "https://tools.flisk.si/"
 TRUST_PROXY = "cloudflare"

@@ -12,3 +12,5 @@ video/out/
 video/film.run.html
 video/.chrome-profile/
 out/
+# Written by services/app/web/scripts/static-pages.ts before every deploy
+services/app/web/public/

@@ -20,6 +20,12 @@ jobs:
       url: https://tools.flisk.si
       directory: services/app/web
       test: bun test services/app/web/tests
+      # Paths the bot challenge leaves alone (the home page answers a script with a challenge, which checks nothing):
+      # two files and one answer from the Worker.
+      checks: |
+        /robots.txt 200 Sitemap
+        /llms.txt 200
+        /api/tools 200 citable
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

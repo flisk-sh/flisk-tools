@@ -243,6 +243,8 @@ export function createApp(options: AppOptions = {}) {
 		page: Number(c.req.query("page")) || 1,
 	});
 	app.get("/", (c) => c.html(homePage(baseOf(c), homeQuery(c))));
+	// The zone rewrites a plain "/" to this path, where a file answers it (static-pages.ts). This is the fallback.
+	app.get("/home", (c) => c.html(homePage(baseOf(c), homeQuery(c))));
 	app.get("/about", (c) => c.html(aboutPage(baseOf(c))));
 
 	// Translations: the same four pages (and a 404) under /pt-br/, /es-ar/ and /zh/. See i18n.ts.

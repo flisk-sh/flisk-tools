@@ -14,6 +14,19 @@ cd services/app/web && bunx wrangler@4 deploy
 `wrangler.toml` holds the settings (`PUBLIC_URL`, `TRUST_PROXY`) and attaches the custom domain `tools.flisk.si`;
 Cloudflare creates the DNS record, so no record named `tools` may exist beforehand.
 
+## Pages served as files
+
+Workers Free allows 100,000 requests a day for all Workers of the account together. Before every deploy,
+`wrangler.toml`'s `[build]` writes the pages that never depend on the query (listings, about, publish, scripts, icons,
+crawler files) to `services/app/web/public/`. Cloudflare serves those without running the Worker. Search and filter
+pages still run it.
+
+Two rules on the `flisk.si` zone go with this:
+
+- **Redirect rule** `tools http to https`: files skip the Worker, and with it the Worker's own HTTPS redirect.
+- **URL rewrite rule** `tools home page to free file`: `/` with an empty query becomes `/home`, the home page as a file.
+  `/` itself cannot be a file, because `/?q=docker` is the search. Without the rule the Worker answers `/` as before.
+
 ## Check it
 
 ```bash
