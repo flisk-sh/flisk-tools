@@ -162,10 +162,12 @@ export function createApp(options: AppOptions = {}) {
 			}
 			// The query is parsed and written again, so it carries pairs and nothing else.
 			const query = new URLSearchParams(url.search).toString();
-			return c.redirect(
-				`${baseOf(c)}${canonical}${query ? `?${query}` : ""}`,
-				301,
-			);
+			const base = baseOf(c);
+			const target = `${base}${canonical}${query ? `?${query}` : ""}`;
+			// Only an address under this site is ever sent as the Location.
+			if (!target.startsWith(`${base}/`) || target.startsWith(`${base}//`))
+				return next();
+			return c.redirect(target, 301);
 		}
 		return next();
 	});
