@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { createApp } from "../src/app";
 import { ASSETS } from "../src/assets.generated";
 import { ENTRIES } from "../src/catalog";
-import { ICONS } from "../src/seo";
+import { esc, ICONS } from "../src/seo";
 import { SITE } from "../src/site";
 
 const app = createApp({
@@ -238,5 +238,19 @@ describe("files for crawlers", () => {
 		expect(await res.text()).toContain(
 			'<meta name="robots" content="noindex">',
 		);
+	});
+});
+
+describe("search text in the page", () => {
+	it("escapes every character that could end a text node or a quoted attribute", () => {
+		expect(esc(`<a href="x">&'é中</a>`)).toBe(
+			"&lt;a href=&quot;x&quot;&gt;&amp;&#39;é中&lt;/a&gt;",
+		);
+	});
+
+	it("shows a search term back as text only", async () => {
+		const html = await page("/?q=%22%3E%3Cscript%3Ex%3C%2Fscript%3E%26%C3%A9");
+		expect(html).not.toContain("<script>x");
+		expect(html).toContain('value="scriptx/script&amp;é"');
 	});
 });
