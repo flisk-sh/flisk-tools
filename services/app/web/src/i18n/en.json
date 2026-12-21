@@ -17,7 +17,7 @@
 	"views": "Views",
 	"browse": "Browse",
 	"language": "Language",
-	"footer": "{0}: nothing stored here, no cookies. <a href=\"{1}\">Open source</a>, made by <a href=\"{2}\">{3}</a>. Tools and skills come from the <a href=\"https://roadmap.flisk.si\" rel=\"noopener\">DevEx Roadmap</a>; wrong entry? <a href=\"{1}/pulls\" rel=\"noopener\">Fix it on GitHub</a>. <a href=\"{4}/rate\">Rate this site</a> (2 questions).",
+	"footer": "{0}: nothing about you is stored here, no cookies; MCP tool calls are only counted. <a href=\"{1}\">Open source</a>, made by <a href=\"{2}\">{3}</a>. Tools and skills come from the <a href=\"https://roadmap.flisk.si\" rel=\"noopener\">DevEx Roadmap</a>; wrong entry? <a href=\"{1}/pulls\" rel=\"noopener\">Fix it on GitHub</a>. <a href=\"{4}/rate\">Rate this site</a> (2 questions).",
 	"kinds": {
 		"app": {
 			"label": "App",

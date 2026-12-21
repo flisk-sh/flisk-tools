@@ -41,7 +41,7 @@
 	"views": "视图",
 	"browse": "浏览",
 	"language": "语言",
-	"footer": "{0}:此处不保存任何数据,没有 Cookie。<a href=\"{1}\">开源</a>,由 <a href=\"{2}\">{3}</a> 制作。工具和技能来自 <a href=\"https://roadmap.flisk.si\" rel=\"noopener\">DevEx Roadmap</a>;条目有误?<a href=\"{1}/pulls\" rel=\"noopener\">在 GitHub 上修正</a>。<a href=\"{4}/rate\" hreflang=\"en\" lang=\"en\">Rate this site</a>(英文,2 个问题)。",
+	"footer": "{0}:此处不保存任何访客数据,没有 Cookie;只统计 MCP 工具的调用次数。<a href=\"{1}\">开源</a>,由 <a href=\"{2}\">{3}</a> 制作。工具和技能来自 <a href=\"https://roadmap.flisk.si\" rel=\"noopener\">DevEx Roadmap</a>;条目有误?<a href=\"{1}/pulls\" rel=\"noopener\">在 GitHub 上修正</a>。<a href=\"{4}/rate\" hreflang=\"en\" lang=\"en\">Rate this site</a>(英文,2 个问题)。",
 	"kinds": {
 		"app": {
 			"label": "应用",

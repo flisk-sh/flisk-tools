@@ -24,7 +24,7 @@ in the address, nothing is stored). All are drawn on the server; only Portfolio'
 ## How it works
 
 - **The store** is one Bun + Hono service on Render's free plan. The catalog is one JSON file built into the image
-  (`src/catalog.generated.json`); nothing is stored at run time.
+  (`src/catalog.generated.json`); nothing about a visitor or a listing is stored at run time. The one thing the Worker keeps is a count of MCP tool calls (a tool name and a total in a Durable Object, `src/counter.js`), public at `GET /api/count`.
 - **Sign-in** is [publish.flisk.si](https://publish.flisk.si), the service the roadmap and Pages already use. It sends the visitor
   through GitHub, keeps no token and hands back a signed one-hour session that holds only the public login. The page keeps it in
   `sessionStorage` for that tab.
