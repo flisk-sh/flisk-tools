@@ -11,7 +11,17 @@ html = html
 	.replace(/<(script|style|svg|head)[\s\S]*?<\/\1>/gi, "")
 	.replace(
 		/<a [^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
-		(_m, href, inner) => `${inner.replace(/<[^>]+>/g, "")} [${href}]`,
+		(_m, href, inner) =>
+			`${inner
+				.split("<")
+				.map((part, i) =>
+					!i
+						? part
+						: /^[\s\d=-]/.test(part)
+							? "<" + part
+							: part.slice(part.indexOf(">") + 1),
+				)
+				.join("")} [${href}]`,
 	)
 	.replace(
 		/<\/(h[1-6]|p|li|tr|div|section|nav|header|footer|ul|ol|dt|dd|pre|figure)>/gi,
@@ -25,7 +35,15 @@ html = html
 	)
 	.replace(/<input[^>]*placeholder="([^"]*)"[^>]*>/gi, "(text box: $1) ")
 	.replace(/<button[^>]*>([\s\S]*?)<\/button>/gi, "(button: $1) ")
-	.replace(/<[^>]+>/g, " ")
+	.split("<")
+	.map((part, i) =>
+		!i
+			? part
+			: /^[\s\d=-]/.test(part)
+				? "<" + part
+				: " " + part.slice(part.indexOf(">") + 1),
+	)
+	.join("")
 	.replace(/&amp;/g, "&")
 	.replace(/&#39;/g, "'")
 	.replace(/&quot;/g, '"')
