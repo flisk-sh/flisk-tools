@@ -102,7 +102,9 @@ export function createApp(options: AppOptions = {}) {
 		const host =
 			fwdHost && /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(fwdHost)
 				? only(fwdHost, HOST_CHARS)
-				: /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9a-f:.]+\](:\d{1,5})?$/i.test(url.host)
+				: /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9a-f:.]+\](:\d{1,5})?$/i.test(
+							url.host,
+						)
 					? only(url.host, HOST_CHARS)
 					: "localhost";
 		return esc(
