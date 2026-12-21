@@ -93,16 +93,18 @@ export function createApp(options: AppOptions = {}) {
 		const prefix = c.req.header("x-forwarded-prefix") ?? "";
 		const url = new URL(c.req.url);
 		const fwdProto = c.req.header("x-forwarded-proto");
-		// A literal, never the header's own text.
+		// Always one of two literals, never text from the request.
 		const proto =
-			fwdProto === "http" || fwdProto === "https"
-				? (["http", "https"] as const).find((p) => p === fwdProto)
-				: url.protocol.replace(":", "");
+			fwdProto === "http" || (fwdProto !== "https" && url.protocol === "http:")
+				? "http"
+				: "https";
 		const fwdHost = c.req.header("x-forwarded-host");
 		const host =
 			fwdHost && /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(fwdHost)
 				? only(fwdHost, HOST_CHARS)
-				: only(url.host, HOST_CHARS);
+				: /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9a-f:.]+\](:\d{1,5})?$/i.test(url.host)
+					? only(url.host, HOST_CHARS)
+					: "localhost";
 		return esc(
 			`${proto}://${host}${/^(\/[\w.-]+)+$/.test(prefix) ? only(prefix, `${HOST_CHARS}/_`) : ""}`,
 		);
@@ -169,7 +171,9 @@ export function createApp(options: AppOptions = {}) {
 			// Only an address under this site is ever sent as the Location.
 			if (!target.startsWith(`${base}/`) || target.startsWith(`${base}//`))
 				return next();
-			return c.redirect(target, 301);
+			const to = new URL(target);
+			if (to.origin !== new URL(base).origin) return next();
+			return c.redirect(to.href, 301);
 		}
 		return next();
 	});
