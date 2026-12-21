@@ -12,6 +12,7 @@ import {
 } from "../src/catalog";
 import { PUBLISH_JS, SIGNIN_JS } from "../src/client";
 import { RateLimiter, TtlCache } from "../src/guard";
+import { esc } from "../src/seo";
 
 const app = createApp({ publicUrl: "https://tool.test/" });
 const rpc = (a: ReturnType<typeof createApp>, body: unknown) =>
@@ -163,6 +164,12 @@ describe("pages", () => {
 		expect(none).toContain("Nothing matches");
 		const home = await (await app.request("/")).text();
 		expect(home).toContain('content="index,follow');
+	});
+
+	it("escapes all five HTML characters in text a page repeats", () => {
+		expect(esc(`<a href="x">&'</a>`)).toBe(
+			"&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;",
+		);
 	});
 
 	it("escapes what you search for", async () => {
