@@ -76,4 +76,11 @@ describe("filter steps on the home page", () => {
 			))
 				expect(inner, path).not.toContain("<form");
 	});
+
+	it("adds no sort to the address that the visitor did not choose", async () => {
+		const auto = buttonTargets(await html("/?check=offline&kind=tool"));
+		expect(auto).toContain("/?kind=tool&ring=trial&check=offline");
+		const chosen = buttonTargets(await html("/?check=offline&sort=stars"));
+		expect(chosen).toContain("/?ring=trial&check=offline&sort=stars");
+	});
 });

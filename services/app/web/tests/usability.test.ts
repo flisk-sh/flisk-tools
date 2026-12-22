@@ -64,7 +64,7 @@ describe("search page", () => {
 			"/?group=Monorepos+%26+frameworks&ring=adopt&check=offline",
 		);
 		expect(buttonTargets(withRing)).toContain(
-			"/?kind=tool&group=Monorepos+%26+frameworks&ring=adopt&check=offline&sort=easy",
+			"/?kind=tool&group=Monorepos+%26+frameworks&ring=adopt&check=offline",
 		);
 	});
 

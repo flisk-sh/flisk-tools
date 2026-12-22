@@ -273,7 +273,8 @@ export function homePage(
 				ring,
 				check,
 				category,
-				sort: sortKey,
+				// Only a sort the visitor chose: the automatic one would count as one more filter in the address.
+				sort: query.sort,
 				...extra,
 			},
 			lang,
