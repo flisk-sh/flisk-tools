@@ -44,11 +44,11 @@ html = html
 				: " " + part.slice(part.indexOf(">") + 1),
 	)
 	.join("")
-	.replace(/&amp;/g, "&")
 	.replace(/&#39;/g, "'")
 	.replace(/&quot;/g, '"')
 	.replace(/&lt;/g, "<")
 	.replace(/&gt;/g, ">")
+	.replace(/&amp;/g, "&")
 	.replace(/[ \t]+/g, " ")
 	.replace(/\n\s*\n+/g, "\n")
 	.trim();
