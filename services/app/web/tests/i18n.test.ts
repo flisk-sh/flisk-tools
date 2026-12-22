@@ -3,6 +3,7 @@ import { createApp } from "../src/app";
 import { ENTRIES } from "../src/catalog";
 import { LANG_PILL_JS } from "../src/client";
 import { dict, LANGS, langOfPath, pagePath } from "../src/i18n";
+import { buttonTargets } from "./filter-buttons";
 
 const app = createApp({
 	publicUrl: "https://tool.test/",
@@ -157,7 +158,10 @@ describe.each(TRANSLATIONS)("$html pages", (l) => {
 		expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
 		expect(html).toContain('<meta name="robots" content="noindex">');
 		expect(html).toContain(`action="/${l.prefix}"`);
-		expect(html).toContain(`href="/${l.prefix}?q=docker`);
+		const targets = buttonTargets(html);
+		expect(targets.length).toBeGreaterThan(5);
+		for (const t of targets)
+			expect(t.startsWith(`/${l.prefix}?q=docker`)).toBe(true);
 		expect(html).not.toContain(`href="/${l.prefix}/?`);
 	});
 

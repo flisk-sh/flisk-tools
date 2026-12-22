@@ -195,6 +195,28 @@ export function homeHref(root: string, q: Browse, lang: Lang = "en"): string {
 	return `${root}${lang === "en" ? "/" : ""}${s ? `?${s}` : ""}`;
 }
 
+/**
+ * One step of the home page's filters: a link on the plain page, a form button once anything is filtered. The filters
+ * combine into an endless set of addresses, and crawlers that ignore robots.txt walked them link by link, each one a
+ * Worker request. A button gives them no address to follow, and it works without JavaScript.
+ * A step back to the plain page is always a link: that page is a file and costs nothing.
+ */
+export function filterStep(
+	href: string,
+	cls: string,
+	label: string,
+	asLink: boolean,
+	attrs = "",
+): string {
+	const [path = "", query = ""] = href.split("?");
+	if (asLink || !query)
+		return `<a${cls ? ` class="${cls}"` : ""} href="${esc(href)}"${attrs}>${label}</a>`;
+	const fields = [...new URLSearchParams(query)]
+		.map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`)
+		.join("");
+	return `<form class="step" action="${esc(path)}" method="get">${fields}<button type="submit" class="${cls || "textbtn"}"${attrs}>${label}</button></form>`;
+}
+
 export function homePage(
 	base: string,
 	query: Browse = {},
@@ -241,30 +263,36 @@ export function homePage(
 	const r = search(base0);
 	const f = facets(base0);
 	const link = (extra: Browse) =>
-		esc(
-			homeHref(
-				lroot,
-				{
-					q: query.q,
-					kind,
-					group: query.group,
-					mcp: query.mcp,
-					ring,
-					check,
-					category,
-					sort: sortKey,
-					...extra,
-				},
-				lang,
-			),
+		homeHref(
+			lroot,
+			{
+				q: query.q,
+				kind,
+				group: query.group,
+				mcp: query.mcp,
+				ring,
+				check,
+				category,
+				sort: sortKey,
+				...extra,
+			},
+			lang,
 		);
+	const asLink = !filtered && !sortKey;
+	const step = (href: string, cls: string, label: string, attrs = "") =>
+		filterStep(href, cls, label, asLink, attrs);
 	const sub = (
 		href: string,
 		label: string,
 		n: number | undefined,
 		on: boolean,
 	) =>
-		`<a class="subtab" href="${href}"${on ? ' aria-current="page"' : ""}>${label}${n === undefined ? "" : `<small>${n}</small>`}</a>`;
+		step(
+			href,
+			"subtab",
+			`${label}${n === undefined ? "" : `<small>${n}</small>`}`,
+			on ? ' aria-current="page"' : "",
+		);
 	const jumps = jumpLinks(query.q, root);
 	// Several tools to choose between: offer them side by side (skills and apps have no ring, so they are not compared).
 	const rated = r.items.filter((e) => e.ring);
@@ -321,11 +349,11 @@ ${
 		: ""
 }
 ${filterRow}</details>
-${category ? `<p class="jumps"><span class="flabel">${t.category}</span><a class="chip2" href="${link({ category: undefined })}">${esc(category)} ×</a></p>` : ""}
+${category ? `<div class="jumps"><span class="flabel">${t.category}</span>${step(link({ category: undefined }), "chip2", `${esc(category)} ×`)}</div>` : ""}
 ${check ? `<p class="note">${t.checkNote(esc(DX.criteria.find((c) => c.id === check)?.help ?? ""))}</p>` : ""}
 ${topCompare ? `<p class="jumps"><span class="flabel">${t.choosing}</span><a class="chip2 jump-compare" href="${root}/ask?q=${encodeURIComponent(topCompare.map((x) => x.name).join(" vs "))}">${t.compareTop(topCompare.length, topCompare.map((x) => esc(x.name)).join(", "))}</a></p>` : ""}
 ${jumps.length ? `<p class="jumps"><span class="flabel">${t.jumpTo}</span>${jumps.map((j) => `<a class="chip2 jump-${j.kind}" href="${esc(j.href)}">${esc(j.label)}</a>`).join("")}</p>` : ""}
-<p class="count">${t.results(r.total, query.q ? esc(query.q) : "")} · ${t.sort}: ${(
+<div class="count">${t.results(r.total, query.q ? esc(query.q) : "")} · ${t.sort}: ${(
 			[
 				[undefined, query.q ? t.sortBest : t.sortOfficial],
 				["stars", t.sortStars],
@@ -333,13 +361,11 @@ ${jumps.length ? `<p class="jumps"><span class="flabel">${t.jumpTo}</span>${jump
 			] as const
 		)
 			.map(([k, label]) =>
-				sortKey === k
-					? `<b>${label}</b>`
-					: `<a href="${link({ sort: k })}">${label}</a>`,
+				sortKey === k ? `<b>${label}</b>` : step(link({ sort: k }), "", label),
 			)
-			.join(" · ")}</p>
+			.join(" · ")}</div>
 ${r.items.length ? `<ul class="grid">${r.items.map((e) => card(lroot, e, checks.length ? checks.map((k) => t.checks[k]).join(" · ") : undefined, lang)).join("")}</ul>` : none}
-<p class="pager"><span>${r.page > 1 ? `<a rel="prev" href="${link({ group: query.group, page: r.page - 1 })}">${t.prev}</a>` : ""}</span><span>${t.pageOf(r.page, r.pages)}</span><span>${r.page < r.pages ? `<a rel="next" href="${link({ group: query.group, page: r.page + 1 })}">${t.next}</a>` : ""}</span></p>`,
+<div class="pager"><span>${r.page > 1 ? step(link({ page: r.page - 1 }), "", t.prev) : ""}</span><span>${t.pageOf(r.page, r.pages)}</span><span>${r.page < r.pages ? step(link({ page: r.page + 1 }), "", t.next) : ""}</span></div>`,
 		"browse",
 	);
 }
