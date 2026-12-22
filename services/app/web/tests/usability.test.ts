@@ -3,6 +3,7 @@ import { run, TASKS } from "../scripts/usability/tasks";
 import { createApp } from "../src/app";
 import { facets, search } from "../src/catalog";
 import { jumpLinks } from "../src/jump";
+import { buttonTargets } from "./filter-buttons";
 
 const app = createApp({ publicUrl: "https://tool.test/" });
 const html = async (path: string) => (await app.request(path)).text();
@@ -56,12 +57,15 @@ describe("search page", () => {
 
 	it("keeps filters when another one is clicked", async () => {
 		const page = await html("/?group=Monorepos+%26+frameworks");
-		expect(page).toContain("group=Monorepos+%26+frameworks&amp;ring=adopt");
+		expect(buttonTargets(page)).toContain(
+			"/?group=Monorepos+%26+frameworks&ring=adopt",
+		);
 		const withRing = await html(
 			"/?group=Monorepos+%26+frameworks&ring=adopt&check=offline",
 		);
-		expect(withRing).toContain("group=Monorepos+%26+frameworks");
-		expect(withRing).toContain("ring=adopt");
+		expect(buttonTargets(withRing)).toContain(
+			"/?kind=tool&group=Monorepos+%26+frameworks&ring=adopt&check=offline&sort=easy",
+		);
 	});
 
 	it("starts a new visitor with four ways in, and drops them once they search", async () => {
@@ -264,7 +268,7 @@ describe("loop 7 fixes", () => {
 			expect(r[i - 1].stars ?? 0).toBeGreaterThanOrEqual(r[i].stars ?? 0);
 		const page = await html("/?q=kubernetes&sort=stars");
 		expect(page).toContain("<b>Most starred</b>");
-		expect(page).toContain("Best match</a>");
+		expect(page).toContain("Best match</button>");
 		const api = (await (
 			await app.request("/api/tools?q=kubernetes&sort=stars")
 		).json()) as { items: { stars?: number }[] };
@@ -274,8 +278,8 @@ describe("loop 7 fixes", () => {
 	});
 
 	it("keeps the sort when another filter is clicked", async () => {
-		expect(await html("/?q=docker&sort=stars")).toContain(
-			"kind=app&amp;sort=stars",
+		expect(buttonTargets(await html("/?q=docker&sort=stars"))).toContain(
+			"/?q=docker&kind=app&sort=stars",
 		);
 	});
 
@@ -313,8 +317,8 @@ describe("loop 8 fixes", () => {
 	it("offers three sorts and marks the active one", async () => {
 		const page = await html("/?q=kubernetes&sort=easy");
 		expect(page).toContain("<b>Easiest to use</b>");
-		expect(page).toContain("Most starred</a>");
-		expect(page).toContain("Best match</a>");
+		expect(page).toContain("Most starred</button>");
+		expect(page).toContain("Best match</button>");
 	});
 
 	it("tells a visitor where to start on a journey from the tools they know", async () => {
@@ -350,7 +354,9 @@ describe("loop 9 fixes", () => {
 	it("offers category chips that narrow the results, from the results page", async () => {
 		const page = await html("/?q=kubernetes");
 		expect(page).toContain('aria-label="Category"');
-		expect(page).toContain("category=Local+Kubernetes");
+		expect(buttonTargets(page)).toContain(
+			"/?q=kubernetes&category=Local+Kubernetes",
+		);
 		const r = search({ q: "kubernetes", category: "Local Kubernetes" });
 		expect(r.items.length).toBeGreaterThan(2);
 	});

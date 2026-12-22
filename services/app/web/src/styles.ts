@@ -46,6 +46,8 @@ h2{font-size:1.25rem;letter-spacing:-.02em;margin:2rem 0 .6rem;font-weight:800}
 .search input{flex:1;min-width:0;font:inherit;padding:.5rem 1rem;border:0;background:transparent;color:var(--text);outline:none}
 button,.cta{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:999px;padding:.5rem 1.2rem;background:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-block}
 button:hover,.cta:hover{filter:brightness(1.08)}button:disabled{opacity:.6;cursor:not-allowed}.cta.alt{background:transparent;color:var(--text);border:1px solid var(--line-strong)}
+.step{display:contents}button.subtab{background:transparent}button.subtab:hover{background:var(--surface-2);filter:none}button.subtab[aria-current=page]{background:var(--surface-3)}button.chip2{font-weight:inherit}
+.textbtn{background:none;border-radius:0;padding:0;font-weight:inherit;color:var(--accent-text);text-decoration:underline}
 .count{font-family:var(--font-mono);font-size:.78rem;color:var(--faint);margin:1.2rem 0 .2rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.8rem;margin:.8rem 0 0;padding:0;list-style:none}
 .card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.45rem;transition:border-color .15s,transform .15s,box-shadow .15s}
