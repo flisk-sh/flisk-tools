@@ -7,7 +7,7 @@ import { SITE } from "./site";
 /** Escapes text for HTML content and quoted attributes. A library, so SonarCloud knows it for a sanitizer. */
 export const esc = (s: string) => escapeHtml(s);
 
-/** The files the head and the manifest link to, from assets.generated.ts (`bun run icons`). */
+/** The files the head and the manifest link to, from icons.generated.ts (delivered by flisk-sh/flisk-emoji). */
 export const ICONS = {
 	ico: "favicon.ico",
 	svg: "icon.svg",
