@@ -41,7 +41,7 @@
 	"views": "Visões",
 	"browse": "Explorar",
 	"language": "Idioma",
-	"footer": "{0}: nada sobre você é guardado aqui, sem cookies; só se contam as chamadas de ferramentas MCP. <a href=\"{1}\">Código aberto</a>, feito pela <a href=\"{2}\">{3}</a>. As ferramentas e skills vêm do <a href=\"https://roadmap.flisk.si\" rel=\"noopener\">DevEx Roadmap</a>; item errado? <a href=\"{1}/pulls\" rel=\"noopener\">Corrija no GitHub</a>. <a href=\"{4}/rate\" hreflang=\"en\" lang=\"en\">Rate this site</a> (em inglês, 2 perguntas).",
+	"footer": "{0}: nada sobre você é guardado aqui, sem cookies; só se contam as chamadas de ferramentas MCP. <a href=\"{1}\">Código aberto</a>, feito pela <a href=\"{2}\">{3}</a>. As ferramentas e skills vêm do <a href=\"https://roadmap.flisk.si\" rel=\"noopener\">DevEx Roadmap</a>; item errado? <a href=\"{1}/pulls\" rel=\"noopener\">Corrija no GitHub</a>. <a href=\"{4}/rate\" hreflang=\"en\" lang=\"en\">Rate this site</a> (em inglês, 2 perguntas). A tipografia, Flisk Sans, é carregada do GitHub (raw.githubusercontent.com), que recebe o seu endereço IP.",
 	"kinds": {
 		"app": {
 			"label": "App",
