@@ -41,9 +41,11 @@ export type View =
 	| "portfolio"
 	| "";
 
-const FONTS = `<link rel="preconnect" href="https://api.fontshare.com"><link rel="preconnect" href="https://cdn.fontshare.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">`;
+// Flisk Sans, the one typeface of every Flisk site: a stylesheet from flisk.si whose font files come from GitHub
+// (raw.githubusercontent.com). No font file lives in this repo and no script loads one. Code uses the system monospace.
+export const FONTS_STYLESHEET =
+	"https://flisk.si/assets/fonts/flisk-sans.css?v=1";
+const FONTS = `<link rel="stylesheet" href="${FONTS_STYLESHEET}">`;
 
 export const rootOf = (base: string) =>
 	new URL(`${base}/`).pathname.replace(/\/$/, "");
@@ -546,7 +548,8 @@ export function notFoundPage(base: string, lang: Lang = "en"): string {
 	return `<!doctype html><html lang="${t.html}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${t.notFoundTitle} · ${esc(SITE.name)}</title><meta name="robots" content="noindex">
-<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:42rem;margin:15vh auto;padding:0 1.5rem;color:#18181b;background:#fff}a{color:#166534}@media(prefers-color-scheme:dark){body{color:#fafafa;background:#18181b}a{color:#86efac}}</style>
+${FONTS}
+<style>body{font:400 1rem/1.5 "Flisk Sans",system-ui,sans-serif;max-width:42rem;margin:15vh auto;padding:0 1.5rem;color:#18181b;background:#fff}h1{font-weight:450;letter-spacing:-.016em}a{color:#166534}@media(prefers-color-scheme:dark){body{color:#fafafa;background:#18181b}a{color:#86efac}}</style>
 </head><body><main><h1>${t.notFoundH1}</h1><p>${t.notFoundBody(home)}</p></main></body></html>`;
 }
 
