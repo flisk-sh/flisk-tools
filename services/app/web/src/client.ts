@@ -154,7 +154,7 @@ const base = root.dataset.path;
 const name = () => document.getElementById("pf-name").value.trim().slice(0, 40);
 let me = {};
 for (const part of (root.dataset.me || "").split(",")) { const m = /^(.+?)([1-3])$/.exec(part); if (m) me[m[1]] = Number(m[2]); }
-const raw = () => Object.keys(me).sort().map((id) => id + me[id]).join(",");
+const raw = () => Object.keys(me).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((id) => id + me[id]).join(",");
 const qs = (extra) => {
   const p = new URLSearchParams(extra || "");
   if (raw()) p.set("me", raw());
