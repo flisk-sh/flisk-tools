@@ -2,6 +2,7 @@
   "name": "flisk-tools",
   "version": "1.0.0",
   "description": "Tools and utilities for flisk-sh",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/flisk-sh/flisk-tools.git"
