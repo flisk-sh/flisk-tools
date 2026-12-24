@@ -10,7 +10,9 @@ const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const files = (dir: string) =>
 	readdirSync(join(root, dir))
 		.filter((f) => f.endsWith(".json"))
-		.sort();
+		.sort((a, b) =>
+			String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0,
+		);
 
 const entries: Entry[] = [];
 // catalog/ is read in name order, so flisk.json wins over the roadmap import when both list the same id.
