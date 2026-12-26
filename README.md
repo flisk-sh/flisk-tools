@@ -23,6 +23,8 @@ in the address, nothing is stored). All are drawn on the server; only Portfolio'
 
 ## How it works
 
+<a href="https://mcps.flisk.si/#flisk-tools"><img width="380" height="200" src="https://mcps.flisk.si/card/flisk-tools.svg" alt="Flisk Tools MCP server"></a>
+
 - **The store** is one Bun + Hono service on Render's free plan. The catalog is one JSON file built into the image
   (`src/catalog.generated.json`); nothing about a visitor or a listing is stored at run time. The one thing the Worker keeps is a count of MCP tool calls (a tool name and a total in a Durable Object, `src/counter.js`), public at `GET /api/count`.
 - **Sign-in** is [publish.flisk.si](https://publish.flisk.si), the service the roadmap and Pages already use. It sends the visitor
